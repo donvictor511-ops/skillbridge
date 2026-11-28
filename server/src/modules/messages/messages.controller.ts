@@ -78,9 +78,15 @@ export async function openEvents(req: Request, res: Response): Promise<void> {
     const onlinePeers = await onlineUserIds(peers);
     if (cleanedUp || res.writableEnded || res.destroyed) return;
     for (const peerId of peers) sendEvent(res, "presence.changed", { userId: peerId, isOnline: onlinePeers.has(peerId) });
-  } catch {
+  } catch (error) {
     // Let EventSource reconnect if the initial presence snapshot cannot be read.
-    console.warn("Could not initialize a presence event stream; EventSource will reconnect.");
+    const details = error && typeof error === "object"
+      ? {
+          name: "name" in error && typeof error.name === "string" ? error.name : "UnknownError",
+          code: "code" in error && typeof error.code === "string" ? error.code : undefined,
+        }
+      : { name: "UnknownError" };
+    console.warn("Could not initialize a presence event stream; EventSource will reconnect.", details);
     res.end();
   }
 }
