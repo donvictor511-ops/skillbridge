@@ -1,4 +1,5 @@
 import { prisma } from "../../db/prisma";
+import { visiblePostWhere } from "../posts/postVisibility";
 
 export interface GlobalSearchItem {
   id: string;
@@ -26,9 +27,14 @@ export async function globalSearch(viewerId: string, query: string) {
     }),
     prisma.post.findMany({
       where: {
-        moderationStatus: "published", repostOfId: null,
-        OR: [{ content: contains(term) }, { author: { is: { profile: { is: { displayName: contains(term) } } } } }],
-        author: { is: { profile: { is: { visibility: { in: ["public", "members"] } } }, blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } } } },
+        AND: [
+          visiblePostWhere(viewerId),
+          {
+            moderationStatus: "published",
+            repostOfId: null,
+            OR: [{ content: contains(term) }, { author: { is: { profile: { is: { displayName: contains(term) } } } } }],
+          },
+        ],
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 5,
       select: { id: true, content: true, createdAt: true, author: { select: { profile: { select: { displayName: true } } } } },
@@ -38,16 +44,10 @@ export async function globalSearch(viewerId: string, query: string) {
         moderationStatus: "published", content: contains(term),
         post: {
           is: {
-            moderationStatus: "published",
-            author: {
-              is: {
-                profile: { is: { visibility: { in: ["public", "members"] } } },
-                blocksMade: { none: { blockedId: viewerId } },
-                blocksReceived: { none: { blockerId: viewerId } },
-              },
-            },
+            AND: [{ moderationStatus: "published" }, visiblePostWhere(viewerId)],
           },
         },
+        author: { is: { blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } } } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 5,
       select: { id: true, content: true, postId: true, createdAt: true, author: { select: { profile: { select: { displayName: true } } } } },
@@ -68,7 +68,7 @@ export async function globalSearch(viewerId: string, query: string) {
       select: { id: true, title: true, description: true, category: true, skills: true },
     }),
     prisma.communityPost.findMany({
-      where: { moderationStatus: "published", community: { is: { members: { some: { userId: viewerId } } } }, OR: [{ content: contains(term) }, { community: { is: { name: contains(term) } } }] },
+      where: { moderationStatus: "published", author: { is: { blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } } } }, community: { is: { members: { some: { userId: viewerId } } } }, OR: [{ content: contains(term) }, { community: { is: { name: contains(term) } } }] },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 5,
       select: { id: true, content: true, communityId: true, createdAt: true, community: { select: { name: true } } },
     }),
@@ -76,6 +76,7 @@ export async function globalSearch(viewerId: string, query: string) {
       where: {
         moderationStatus: "published", content: contains(term),
         post: { is: { moderationStatus: "published", community: { is: { members: { some: { userId: viewerId } } } } } },
+        author: { is: { blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } } } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 5,
       select: { id: true, content: true, post: { select: { communityId: true, community: { select: { name: true } } } }, author: { select: { profile: { select: { displayName: true } } } } },

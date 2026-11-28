@@ -9,6 +9,7 @@ import { Textarea } from "../../components/ui/Textarea";
 import { useMyProfile } from "../profiles/profileQueries";
 import { useCreatePost } from "./postsQueries";
 import { uploadPostMedia } from "./postsService";
+import type { PostVisibility } from "./posts.types";
 
 const MAX_POST_LENGTH = 3000;
 const MAX_MEDIA_SIZE = 25 * 1024 * 1024;
@@ -21,6 +22,7 @@ type MediaType = "image" | "video";
 
 export function PostComposer() {
   const [content, setContent] = useState("");
+  const [visibility, setVisibility] = useState<PostVisibility>("public");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<MediaType | null>(null);
@@ -144,11 +146,13 @@ export function PostComposer() {
 
       await createPostMutation.mutateAsync({
         content: trimmedContent,
+        visibility,
         imageUrl,
         videoUrl,
       });
 
       setContent("");
+      setVisibility("public");
       removeMedia();
     } catch (error) {
       const apiMessage = isAxiosError<{ error?: { message?: string } }>(error)
@@ -197,6 +201,21 @@ export function PostComposer() {
           disabled={isBusy}
           className="min-h-28"
         />
+
+        <label className="mt-3 flex w-fit flex-col gap-1 text-sm font-medium text-slate-700">
+          Who can see this post?
+          <select
+            value={visibility}
+            onChange={(event) => setVisibility(event.target.value as PostVisibility)}
+            disabled={isBusy}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          >
+            <option value="public">Anyone (public)</option>
+            <option value="connections">My connections</option>
+            <option value="private">Only me</option>
+          </select>
+          <span className="text-xs font-normal text-slate-500">Your profile privacy setting may further limit access.</span>
+        </label>
 
         {mediaPreviewUrl && mediaType && (
           <div className="relative mt-4 overflow-hidden rounded-xl border border-slate-200">

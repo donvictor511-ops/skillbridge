@@ -4,6 +4,7 @@ import { AppError } from "../../utils/appError";
 import type { AuthUser } from "../auth/auth.types";
 import { notifyAdministrators } from "../notifications/notifications.service";
 import { assessContent, saveModerationCase } from "../moderation/moderation.service";
+import { visiblePostWhere } from "./postVisibility";
 import type {
   CreatePostInput,
   PostFeedQuery,
@@ -28,6 +29,7 @@ const postAuthorSelect = {
 const postSelect = {
   id: true,
   content: true,
+  visibility: true,
   moderationStatus: true,
   imageUrl: true,
   videoUrl: true,
@@ -58,23 +60,6 @@ function postNotFound(): AppError {
   return new AppError(404, "POST_NOT_FOUND", "Post not found.");
 }
 
-function visiblePostAuthorWhere(viewerId?: string): Prisma.UserWhereInput {
-  if (!viewerId) return { profile: { is: { visibility: "public" } } };
-
-  return {
-    OR: [
-      { id: viewerId },
-      {
-        AND: [
-          { profile: { is: { visibility: { in: ["public", "members"] } } } },
-          { blocksMade: { none: { blockedId: viewerId } } },
-          { blocksReceived: { none: { blockerId: viewerId } } },
-        ],
-      },
-    ],
-  };
-}
-
 async function findAccessiblePost(
   postId: string,
   viewer: Pick<AuthUser, "id">,
@@ -84,7 +69,7 @@ async function findAccessiblePost(
       id: postId,
       moderationStatus: "published",
       AND: [
-        { author: { is: visiblePostAuthorWhere(viewer.id) } },
+        visiblePostWhere(viewer.id),
         {
           OR: [
             { repostOfId: null },
@@ -92,7 +77,7 @@ async function findAccessiblePost(
               repostOf: {
                 is: {
                   moderationStatus: "published",
-                  author: { is: visiblePostAuthorWhere(viewer.id) },
+                  AND: [visiblePostWhere(viewer.id)],
                 },
               },
             },
@@ -153,6 +138,7 @@ function formatPost(
     isLikedByViewer,
     isRepostedByViewer,
     isBookmarkedByViewer,
+    visibility: post.visibility,
   };
 }
 
@@ -162,16 +148,10 @@ export async function listPosts(
   bookmarksOnly = false,
 ) {
   const visibilityWhere: Prisma.PostWhereInput = {
-    AND: [
-      { moderationStatus: "published" },
-      { author: { is: visiblePostAuthorWhere(viewer?.id) } },
-    ],
+    AND: [{ moderationStatus: "published" }, visiblePostWhere(viewer?.id)],
   };
   const sourceVisibilityWhere: Prisma.PostWhereInput = {
-    AND: [
-      { moderationStatus: "published" },
-      { author: { is: visiblePostAuthorWhere(viewer?.id) } },
-    ],
+    AND: [{ moderationStatus: "published" }, visiblePostWhere(viewer?.id)],
   };
   const feedVisibilityWhere: Prisma.PostWhereInput = {
     AND: [
@@ -305,12 +285,12 @@ export async function listProfilePosts(authorId: string, viewer: AuthUser | unde
   }
   let cursorDate: Date | undefined;
   if (query.cursor) {
-    const cursorPost = await prisma.post.findFirst({ where: { id: query.cursor, authorId, moderationStatus: "published", repostOfId: null }, select: { id: true, createdAt: true } });
+    const cursorPost = await prisma.post.findFirst({ where: { AND: [visiblePostWhere(viewer?.id), { id: query.cursor, authorId, moderationStatus: "published", repostOfId: null }] }, select: { id: true, createdAt: true } });
     if (!cursorPost) throw postNotFound();
     cursorDate = cursorPost.createdAt;
   }
   const posts = await prisma.post.findMany({
-    where: { authorId, moderationStatus: "published", repostOfId: null, ...(cursorDate ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: query.cursor! } }] } : {}) },
+    where: { AND: [visiblePostWhere(viewer?.id), { authorId, moderationStatus: "published", repostOfId: null, ...(cursorDate ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: query.cursor! } }] } : {}) }] },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: query.limit + 1, select: postSelect,
   });
   const hasMore = posts.length > query.limit;
@@ -339,6 +319,7 @@ export async function createPost(authorId: string, input: CreatePostInput) {
       data: {
         authorId,
         content: input.content,
+        visibility: input.visibility,
         imageUrl: input.imageUrl ?? null,
         videoUrl: input.videoUrl ?? null,
         moderationStatus: assessment.status,
@@ -386,6 +367,15 @@ export async function createRepost(authorId: string, postId: string) {
 }
 
 export async function removeRepost(authorId: string, postId: string): Promise<void> {
+  const ownRepost = await prisma.post.findFirst({
+    where: { authorId, repostOfId: postId },
+    select: { repostOfId: true },
+  });
+  if (ownRepost) {
+    await prisma.post.deleteMany({ where: { authorId, repostOfId: ownRepost.repostOfId } });
+    return;
+  }
+
   const selectedPost = await findAccessiblePost(postId, { id: authorId });
   const originalPostId = selectedPost.repostOfId ?? selectedPost.id;
   const removed = await prisma.post.deleteMany({
@@ -406,6 +396,7 @@ export async function updatePost(
     },
     data: {
       ...(input.content !== undefined ? { content: input.content } : {}),
+      ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
       ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
       ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}),
     },
@@ -521,7 +512,7 @@ export async function sharePostWithConnection(
       id: postId,
       moderationStatus: "published",
       AND: [
-        { author: { is: visiblePostAuthorWhere(input.recipientId) } },
+        visiblePostWhere(input.recipientId),
         {
           OR: [
             { repostOfId: null },
@@ -529,7 +520,7 @@ export async function sharePostWithConnection(
               repostOf: {
                 is: {
                   moderationStatus: "published",
-                  author: { is: visiblePostAuthorWhere(input.recipientId) },
+                  AND: [visiblePostWhere(input.recipientId)],
                 },
               },
             },

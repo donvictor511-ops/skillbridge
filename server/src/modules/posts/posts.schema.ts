@@ -23,6 +23,7 @@ export const commentParamsSchema = z.object({
 
 export const createPostSchema = z.object({
   content: z.string().trim().max(3000).default(""),
+  visibility: z.enum(["public", "connections", "private"]).default("public"),
   imageUrl: mediaUrlSchema,
   videoUrl: mediaUrlSchema,
 }).refine((data) => !(data.imageUrl && data.videoUrl), {
@@ -34,6 +35,7 @@ export const createPostSchema = z.object({
 export const updatePostSchema = z
   .object({
     content: z.string().trim().min(1).max(3000).optional(),
+    visibility: z.enum(["public", "connections", "private"]).optional(),
     imageUrl: mediaUrlSchema,
     videoUrl: mediaUrlSchema,
   })
@@ -43,6 +45,7 @@ export const updatePostSchema = z
   .refine(
     (data) =>
       data.content !== undefined ||
+      data.visibility !== undefined ||
       data.imageUrl !== undefined ||
       data.videoUrl !== undefined,
     {

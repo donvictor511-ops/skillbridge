@@ -24,6 +24,14 @@ enum ProfileVisibility {
   @@map("profile_visibility")
 }
 
+enum PostVisibility {
+  public
+  connections
+  private
+
+  @@map("post_visibility")
+}
+
 enum BusinessSizeRange {
   size_1_10     @map("1-10")
   size_11_50    @map("11-50")
@@ -811,6 +819,7 @@ model Post {
   authorId   String   @map("author_id") @db.Uuid
   repostOfId String?  @map("repost_of_id") @db.Uuid
   content    String   @db.VarChar(3000)
+  visibility PostVisibility @default(public)
   moderationStatus ContentReviewStatus @default(published) @map("moderation_status")
   imageUrl   String?  @map("image_url") @db.VarChar(2048)
   videoUrl   String?  @map("video_url") @db.VarChar(2048)
@@ -829,6 +838,7 @@ model Post {
   @@index([createdAt])
   @@index([authorId, createdAt])
   @@index([repostOfId])
+  @@index([visibility, createdAt])
   @@map("posts")
 }
 

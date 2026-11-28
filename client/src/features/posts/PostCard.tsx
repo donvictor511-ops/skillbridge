@@ -24,7 +24,7 @@ import { CommentSection } from "./CommentSection";
 import { ContentReportButton } from "./ContentReportButton";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
 
-import type { Post, PostReaction } from "./posts.types";
+import type { Post, PostReaction, PostVisibility } from "./posts.types";
 
 const reactionOptions: Array<{ key: PostReaction; emoji: string; label: string }> = [
   { key: "like", emoji: "👍", label: "Like" },
@@ -54,6 +54,7 @@ function formatPostDate(date: string): string {
 export function PostCard({ post }: PostCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
+  const [editVisibility, setEditVisibility] = useState<PostVisibility>(post.visibility);
   const [showComments, setShowComments] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
@@ -175,7 +176,7 @@ export function PostCard({ post }: PostCardProps) {
     try {
       await updateMutation.mutateAsync({
         postId: post.id,
-        input: { content: trimmedContent },
+        input: { content: trimmedContent, visibility: editVisibility },
       });
 
       setIsEditing(false);
@@ -202,6 +203,7 @@ export function PostCard({ post }: PostCardProps) {
 
   function cancelEditing() {
     setEditContent(post.content);
+    setEditVisibility(post.visibility);
     setIsEditing(false);
     updateMutation.reset();
   }
@@ -244,13 +246,14 @@ export function PostCard({ post }: PostCardProps) {
               </p>
             )}
 
-            <time
-              dateTime={post.createdAt}
-              className="mt-1 block text-xs text-slate-500"
-            >
-              {formatPostDate(post.createdAt)}
-              {post.updatedAt !== post.createdAt && " · Edited"}
-            </time>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+              <time dateTime={post.createdAt}>
+                {formatPostDate(post.createdAt)}
+                {post.updatedAt !== post.createdAt && " · Edited"}
+              </time>
+              {post.visibility === "connections" ? <span>Connections</span> : null}
+              {post.visibility === "private" ? <span>Only me</span> : null}
+            </div>
           </div>
 
           {!isOwner && currentUserQuery.data?.onboardedAt ? (
@@ -265,7 +268,11 @@ export function PostCard({ post }: PostCardProps) {
               {!isEditing && !post.repostOf && (
                 <button
                   type="button"
-                  onClick={() => setIsEditing(true)}
+                  onClick={() => {
+                    setEditContent(post.content);
+                    setEditVisibility(post.visibility);
+                    setIsEditing(true);
+                  }}
                   className="text-sm font-medium text-slate-600 hover:text-blue-700"
                 >
                   Edit
@@ -295,6 +302,19 @@ export function PostCard({ post }: PostCardProps) {
                 rows={4}
                 maxLength={3000}
               />
+
+              <label className="flex w-fit flex-col gap-1 text-sm font-medium text-slate-700">
+                Who can see this post?
+                <select
+                  value={editVisibility}
+                  onChange={(event) => setEditVisibility(event.target.value as PostVisibility)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  <option value="public">Anyone (public)</option>
+                  <option value="connections">My connections</option>
+                  <option value="private">Only me</option>
+                </select>
+              </label>
 
               <div className="flex flex-wrap gap-2">
                 <Button

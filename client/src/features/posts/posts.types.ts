@@ -7,10 +7,12 @@ export interface PostAuthor {
 }
 
 export type PostReaction = "like" | "love" | "celebrate" | "support" | "insightful";
+export type PostVisibility = "public" | "connections" | "private";
 
 export interface Post {
   id: string;
   content: string;
+  visibility: PostVisibility;
   imageUrl: string | null;
   videoUrl: string | null;
   createdAt: string;
@@ -54,12 +56,14 @@ export interface SharePostResponse {
 
 export interface CreatePostInput {
   content: string;
+  visibility: PostVisibility;
   imageUrl?: string | null;
   videoUrl?: string | null;
 }
 
 export interface UpdatePostInput {
   content?: string;
+  visibility?: PostVisibility;
   imageUrl?: string | null;
   videoUrl?: string | null;
 }

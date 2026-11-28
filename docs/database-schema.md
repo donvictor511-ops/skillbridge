@@ -3,6 +3,20 @@
 PostgreSQL, managed with Prisma migrations (`server/prisma/migrations`).
 Database names use snake_case. TypeScript names use camelCase.
 
+## Post audience (2026-11-28)
+
+Posts have an explicit `visibility` value: `public`, `connections`, or `private`.
+The additive migration `20261128120000_add_post_visibility` assigns existing
+posts `public`, preserving their prior behavior; the author's profile setting
+continues to apply as an additional restriction. Private posts are visible only
+to their author. Connections-only posts require an accepted connection, and
+block relationships override both public and connection visibility in feeds,
+post interactions, search, and post sharing.
+
+Apply the migration from `server/` with `npm run db:deploy` after reviewing the
+migration. Do not manually run this against a live database until the versioned
+migration has been pushed and the deployment is ready.
+
 ## users
 
 | Column        | Type      | Rules                                  |
