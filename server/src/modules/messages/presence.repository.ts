@@ -3,7 +3,14 @@ import type { Prisma } from "../../generated/prisma/client";
 import type { PresenceStore } from "./presence.service";
 
 async function lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`;
+  // Prisma's raw-query decoder cannot deserialize PostgreSQL's `void` result
+  // from pg_advisory_xact_lock. Materialize the lock call but return a scalar.
+  await tx.$queryRaw`
+    WITH lock_result AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))
+    )
+    SELECT 1 AS lock_acquired FROM lock_result
+  `;
 }
 
 export const prismaPresenceStore: PresenceStore = {

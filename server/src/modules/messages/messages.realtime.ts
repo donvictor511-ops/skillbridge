@@ -174,7 +174,14 @@ export async function publishPresenceToUser(recipientId: string, userId: string,
   publishToUser(recipientId, "presence.changed", { userId, isOnline });
   const payload = JSON.stringify({ recipientId, userId, isOnline, origin: realtimeInstanceId });
   try {
-    await prisma.$queryRaw`SELECT pg_notify('skillbridge_presence', ${payload})`;
+    // pg_notify returns PostgreSQL `void`, which Prisma's raw-query decoder
+    // cannot deserialize. Execute it in a materialized CTE and return a scalar.
+    await prisma.$queryRaw`
+      WITH notification AS MATERIALIZED (
+        SELECT pg_notify('skillbridge_presence', ${payload})
+      )
+      SELECT 1 AS notified FROM notification
+    `;
   } catch {
     console.warn("Cross-instance presence broadcast failed; sent to local sessions only.");
   }
