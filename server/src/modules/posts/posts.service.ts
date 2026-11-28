@@ -58,6 +58,23 @@ function postNotFound(): AppError {
   return new AppError(404, "POST_NOT_FOUND", "Post not found.");
 }
 
+function visiblePostAuthorWhere(viewerId?: string): Prisma.UserWhereInput {
+  if (!viewerId) return { profile: { is: { visibility: "public" } } };
+
+  return {
+    OR: [
+      { id: viewerId },
+      {
+        AND: [
+          { profile: { is: { visibility: { in: ["public", "members"] } } } },
+          { blocksMade: { none: { blockedId: viewerId } } },
+          { blocksReceived: { none: { blockerId: viewerId } } },
+        ],
+      },
+    ],
+  };
+}
+
 async function findAccessiblePost(
   postId: string,
   viewer: Pick<AuthUser, "id">,
@@ -66,18 +83,20 @@ async function findAccessiblePost(
     where: {
       id: postId,
       moderationStatus: "published",
-      OR: [
-        { authorId: viewer.id },
+      AND: [
+        { author: { is: visiblePostAuthorWhere(viewer.id) } },
         {
-          author: {
-            is: {
-              profile: {
+          OR: [
+            { repostOfId: null },
+            {
+              repostOf: {
                 is: {
-                  visibility: { in: ["public", "members"] },
+                  moderationStatus: "published",
+                  author: { is: visiblePostAuthorWhere(viewer.id) },
                 },
               },
             },
-          },
+          ],
         },
       ],
     },
@@ -145,45 +164,13 @@ export async function listPosts(
   const visibilityWhere: Prisma.PostWhereInput = {
     AND: [
       { moderationStatus: "published" },
-      { OR: viewer
-      ? [
-          { authorId: viewer.id },
-          {
-            author: {
-              is: {
-                profile: {
-                  is: {
-                    visibility: { in: ["public", "members"] },
-                  },
-                },
-              },
-            },
-          },
-        ]
-      : [
-          {
-            author: {
-              is: {
-                profile: {
-                  is: { visibility: "public" },
-                },
-              },
-            },
-          },
-        ] },
+      { author: { is: visiblePostAuthorWhere(viewer?.id) } },
     ],
   };
   const sourceVisibilityWhere: Prisma.PostWhereInput = {
     AND: [
       { moderationStatus: "published" },
-      { OR: viewer
-      ? [
-          { authorId: viewer.id },
-          { author: { is: { profile: { is: { visibility: { in: ["public", "members"] } } } } } },
-        ]
-      : [
-          { author: { is: { profile: { is: { visibility: "public" } } } } },
-        ] },
+      { author: { is: visiblePostAuthorWhere(viewer?.id) } },
     ],
   };
   const feedVisibilityWhere: Prisma.PostWhereInput = {
@@ -532,16 +519,21 @@ export async function sharePostWithConnection(
   const recipientCanView = await prisma.post.findFirst({
     where: {
       id: postId,
-      OR: [
-        { authorId: input.recipientId },
+      moderationStatus: "published",
+      AND: [
+        { author: { is: visiblePostAuthorWhere(input.recipientId) } },
         {
-          author: {
-            is: {
-              profile: {
-                is: { visibility: { in: ["public", "members"] } },
+          OR: [
+            { repostOfId: null },
+            {
+              repostOf: {
+                is: {
+                  moderationStatus: "published",
+                  author: { is: visiblePostAuthorWhere(input.recipientId) },
+                },
               },
             },
-          },
+          ],
         },
       ],
     },

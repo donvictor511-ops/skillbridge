@@ -77,7 +77,6 @@ export const router = createBrowserRouter([
                   { path: paths.dashboard, element: <DashboardPage /> },
                   { path: paths.discover, element: <DiscoverPage /> },
                   { path: paths.search, element: <SearchPage /> },
-                  { path: paths.search, element: <SearchPage /> },
                   { path: paths.connections, element: <ConnectionsPage /> },
                   { path: paths.messages, element: <MessagesPage /> },
                   { path: `${paths.calls}/:callId`, element: <div aria-hidden="true" /> },
