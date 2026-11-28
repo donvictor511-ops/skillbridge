@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
-import { Bell, Check, LoaderCircle, Trash2 } from "lucide-react";
+import { Bell, Check, LoaderCircle, Trash2, X } from "lucide-react";
 
 import { paths } from "../../app/paths";
 import { profilePath } from "../../app/paths";
@@ -19,6 +19,7 @@ import type { Notification } from "./notifications.types";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
 
 const NOTIFICATION_REFRESH_INTERVAL_MS = 5_000;
+const NOTIFICATION_TOAST_DURATION_MS = 6_000;
 
 function formatNotificationDate(date: string): string {
   const notificationDate = new Date(date);
@@ -143,7 +144,10 @@ export function NotificationBell(): ReactElement {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement>(null);
+  const seenNotificationIdsRef = useRef(new Set<string>());
+  const hasLoadedNotificationsRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [toastNotifications, setToastNotifications] = useState<Notification[]>([]);
 
   const {
     data: notifications,
@@ -160,6 +164,35 @@ export function NotificationBell(): ReactElement {
   const markAllAsReadMutation = useMarkAllNotificationsAsRead();
   const deleteMutation = useDeleteNotification();
   const clearMutation = useClearNotifications();
+
+  useEffect(() => {
+    if (!notifications) return;
+
+    const seenIds = seenNotificationIdsRef.current;
+    if (!hasLoadedNotificationsRef.current) {
+      notifications.forEach(({ id }) => seenIds.add(id));
+      hasLoadedNotificationsRef.current = true;
+      return;
+    }
+
+    const incoming = notifications.filter(({ id }) => !seenIds.has(id));
+    notifications.forEach(({ id }) => seenIds.add(id));
+    if (seenIds.size > 200) {
+      const oldestIds = [...seenIds].slice(0, seenIds.size - 200);
+      oldestIds.forEach((id) => seenIds.delete(id));
+    }
+    if (incoming.length) {
+      setToastNotifications((current) => [...incoming, ...current].slice(0, 3));
+    }
+  }, [notifications]);
+
+  useEffect(() => {
+    if (!toastNotifications.length) return;
+    const timeoutIds = toastNotifications.map((notification) => window.setTimeout(() => {
+      setToastNotifications((current) => current.filter(({ id }) => id !== notification.id));
+    }, NOTIFICATION_TOAST_DURATION_MS));
+    return () => timeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
+  }, [toastNotifications]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -263,7 +296,44 @@ export function NotificationBell(): ReactElement {
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <>
+      {toastNotifications.length > 0 ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-x-4 top-[calc(env(safe-area-inset-top)+4.5rem)] z-[100] ml-auto flex max-w-sm flex-col gap-2 sm:right-4 sm:left-auto"
+        >
+          {toastNotifications.map((notification) => {
+            const actorName = notification.actor.profile?.displayName ?? "Someone";
+            return (
+              <div key={notification.id} className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-left shadow-card ring-1 ring-black/5">
+                <button
+                  type="button"
+                  onClick={() => handleNotificationClick(notification)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  aria-label={`Open notification from ${actorName}: ${notification.message}`}
+                >
+                  <Avatar name={actorName} src={notification.actor.profile?.avatarUrl ?? null} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-navy">{actorName}</span>
+                    <span className="block truncate text-sm text-ink">{notification.message}</span>
+                    <span className="mt-1 block text-xs text-muted">View notification</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setToastNotifications((current) => current.filter(({ id }) => id !== notification.id))}
+                  aria-label="Dismiss notification"
+                  className="rounded-control p-1 text-muted hover:bg-page hover:text-ink"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      <div ref={containerRef} className="relative">
       <button
         type="button"
         onClick={toggleNotifications}
@@ -388,6 +458,7 @@ export function NotificationBell(): ReactElement {
           )}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
