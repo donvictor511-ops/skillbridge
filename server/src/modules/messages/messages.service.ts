@@ -111,6 +111,14 @@ function conversationMessagePreview(content: string, deletedAt: Date | null, med
   return content;
 }
 
+function messageNotificationPreview(content: string, mediaType: string | undefined): string {
+  const text = content.trim();
+  if (mediaType === "audio") return text ? `${text} · Sent a voice message` : "Sent a voice message";
+  if (mediaType === "image") return text ? `${text} · Sent a photo` : "Sent a photo";
+  if (mediaType === "video") return text ? `${text} · Sent a video` : "Sent a video";
+  return text ? text.slice(0, 500) : "Sent a message";
+}
+
 function formatMessage(row: MessageRow, otherLastReadAt: Date | null, viewerId: string) {
   const reactionCounts = new Map<string, { emoji: string; count: number; reactedByMe: boolean }>();
   for (const reaction of row.reactions) {
@@ -551,7 +559,7 @@ export async function sendMessage(
         recipientId,
         actorId: senderId,
         type: "message",
-        message: "sent you a message.",
+        message: messageNotificationPreview(input.content, input.mediaType),
         resourceId: conversationId,
       },
     });
