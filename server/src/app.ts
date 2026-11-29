@@ -23,6 +23,7 @@ import { moderationRouter } from "./modules/moderation/moderation.routes";
 import { callsRouter } from "./modules/calls/calls.routes";
 import { searchRouter } from "./modules/search/search.routes";
 import { followsRouter } from "./modules/follows/follows.routes";
+import { requireTrustedOrigin } from "./middleware/requireTrustedOrigin";
 
 export function createApp(): Express {
   const app = express();
@@ -49,6 +50,9 @@ export function createApp(): Express {
 
   // Read cookies into req.cookies.
   app.use(cookieParser());
+
+  // Protect cookie-authenticated writes from cross-site browser requests.
+  app.use(requireTrustedOrigin);
 
   // Routes
   app.use("/api/v1/health", healthRouter);

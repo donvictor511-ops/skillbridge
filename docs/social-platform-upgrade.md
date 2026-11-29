@@ -16,7 +16,7 @@ Presence uses one database row per browser session. The client sends a heartbeat
 
 Push uses an authenticated device-registration API, encrypted FCM tokens, a PostgreSQL delivery queue, atomic delivery claims, and retry handling. Production Neon showed successful sends and skipped deliveries during the last 24 hours. That verifies API-side FCM acceptance for some notifications; it does not prove that a particular browser displayed them.
 
-The audit found no API rate limits. Authentication endpoints now limit attempts by a short-lived HMAC of the submitted email or reset token; authenticated mutations share a per-account 120-request-per-minute ceiling. The limiter keeps bounded, process-local state and does not store identifiers in the database. It provides per-instance protection; a shared store is required before horizontal API scaling to make limits consistent across instances.
+The audit found no API rate limits. Authentication endpoints now limit attempts by a short-lived HMAC of the submitted email or reset token; authenticated mutations share a per-account 120-request-per-minute ceiling. The limiter keeps bounded, process-local state and does not store identifiers in the database. It provides per-instance protection; a shared store is required before horizontal API scaling to make limits consistent across instances. Because production cookies are cross-site (`SameSite=None`), the API now also rejects browser mutation requests whose `Origin` differs from the configured frontend origin. Non-browser requests without an `Origin` remain supported.
 
 ## Implemented in this phase
 
@@ -26,10 +26,12 @@ The audit found no API rate limits. Authentication endpoints now limit attempts 
 - Added authenticated, owner-scoped post draft list/create/update/delete/publish endpoints and client controls. Publishing claims and removes the draft in the same transaction as post creation.
 - Added a draft schema migration. It is not yet applied to Neon and the feature must not be considered live until that migration is deployed.
 - Added bounded rate limits to registration, login, password recovery, account appeals, and authenticated write requests. Responses use the shared API error format and include retry information.
+- Added a server-side origin check for browser mutations, with unit coverage for allowed, rejected, safe-method, and non-browser cases.
+- Replaced stale security notes that said HTTPS cookie settings and rate limiting were missing; the notes now describe implemented controls and remaining security work.
 
 ## Verification
 
-- Server unit suite: 22 tests passed, including rate-limit behavior, presence, push-queue, post-visibility, draft validation, and message-preview tests.
+- Server unit suite: 26 tests passed, including origin checks, rate-limit behavior, presence, push-queue, post-visibility, draft validation, and message-preview tests.
 - Client production build: passed.
 - Firebase worker tests: 2 passed.
 - Targeted ESLint checks for the changed client files: passed.
@@ -38,7 +40,7 @@ The audit found no API rate limits. Authentication endpoints now limit attempts 
 ## Deployment and next checks
 
 1. Commit and push the reviewed code.
-2. Apply `20261128130000_add_post_drafts` to the production Neon database through the API deployment's migration command before using draft endpoints. The local `server/.env` points to localhost; do not use it as the production migration target.
+2. Apply `20261128130000_add_post_drafts` to the production Neon database through the API deployment's migration command before using draft endpoints. The local `server/.env` points to localhost; do not use it as the production migration target. The last local `prisma migrate status` showed localhost was up to date; that does not verify Neon.
 3. Deploy the API on Render and client on Vercel.
 4. With two separate signed-in accounts, verify online/offline transitions while minimizing, closing, and disconnecting a browser; allow the documented stale-session timeout when a close event cannot reach the API.
 5. Send a real text, photo, and voice message to a registered device while the site is focused, hidden, and closed. Confirm one popup with the expected sender and body, and confirm that clicking it opens the conversation.
