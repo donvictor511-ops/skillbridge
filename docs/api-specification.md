@@ -260,14 +260,20 @@ Removes a connection or cancels a request. Either participant can remove it.
 
 ## Posts
 
-The feed is readable anonymously for public profiles. Members-only posts require
-an authenticated viewer; private posts are visible only to their author.
-Post-changing routes require an authenticated, onboarded account.
+The feed is readable anonymously only for posts whose post audience and profile
+visibility both allow public access. Posts can be public, connections-only
+(accepted connections), or private (author only); blocking either direction
+removes access. Post-changing routes require an authenticated, onboarded account.
 
 - `GET /posts?limit=20&cursor=<post-id>` returns `{ data: Post[], nextCursor }`.
-- `POST /posts` creates a post. Body: `content` (1-3000), optional `imageUrl`
-  or `videoUrl` (HTTPS URL, at most one). `PATCH /posts/:postId` edits the
-  caller's post; `DELETE /posts/:postId` removes it.
+- `POST /posts` creates a post. Body: `content` (1-3000), optional `visibility`
+  (`public`, `connections`, or `private`), and optional `imageUrl` or `videoUrl`
+  (HTTPS URL, at most one). `PATCH /posts/:postId` edits the caller's post and
+  audience; `DELETE /posts/:postId` removes it.
+- `GET /posts/drafts` lists the caller's drafts. `POST /posts/drafts` creates
+  one; `PATCH` and `DELETE /posts/drafts/:draftId` update or remove it.
+  `POST /posts/drafts/:draftId/publish` atomically publishes and removes the
+  caller's draft. Draft ownership is enforced by the API.
 - `POST /posts/:postId/likes` likes a post idempotently; `DELETE` on the same
   path removes the like. A new like by someone else notifies the post author.
 - `POST /posts/:postId/reposts` adds the post to the caller's feed; `DELETE` on

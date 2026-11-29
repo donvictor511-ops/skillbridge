@@ -3,6 +3,7 @@ import axios from "axios";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { paths } from "../../app/paths";
 import { ErrorMessage, Spinner } from "../../components/ui";
+import { ForegroundPushListener } from "../notifications/ForegroundPushListener";
 import { useCurrentUser } from "./authQueries";
 
 // A layout route that only shows its children to logged-in users.
@@ -46,5 +47,8 @@ export function ProtectedRoute(): ReactElement {
     );
   }
 
-  return <Outlet />;
+  return <>
+    <ForegroundPushListener />
+    <Outlet />
+  </>;
 }

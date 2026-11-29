@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { Link } from "react-router";
@@ -7,7 +7,7 @@ import { paths } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
 import { Textarea } from "../../components/ui/Textarea";
 import { useMyProfile } from "../profiles/profileQueries";
-import { useCreatePost } from "./postsQueries";
+import { useCreatePost, useCreatePostDraft, useDeletePostDraft, usePostDrafts, usePublishPostDraft, useUpdatePostDraft } from "./postsQueries";
 import { uploadPostMedia } from "./postsService";
 import type { PostVisibility } from "./posts.types";
 
@@ -24,23 +24,32 @@ export function PostComposer() {
   const [content, setContent] = useState("");
   const [visibility, setVisibility] = useState<PostVisibility>("public");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<MediaType | null>(null);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [showDrafts, setShowDrafts] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
 
   const profileQuery = useMyProfile();
   const createPostMutation = useCreatePost();
+  const draftsQuery = usePostDrafts();
+  const createDraftMutation = useCreatePostDraft();
+  const updateDraftMutation = useUpdatePostDraft();
+  const deleteDraftMutation = useDeletePostDraft();
+  const publishDraftMutation = usePublishPostDraft();
 
   const profile = profileQuery.data;
   const trimmedContent = content.trim();
   const remainingCharacters = MAX_POST_LENGTH - content.length;
-  const isBusy = createPostMutation.isPending || isUploadingMedia;
+  const isBusy = createPostMutation.isPending || createDraftMutation.isPending || updateDraftMutation.isPending || deleteDraftMutation.isPending || publishDraftMutation.isPending || isUploadingMedia;
 
   useEffect(() => {
     return () => {
-      if (mediaPreviewUrl) {
+      if (mediaPreviewUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(mediaPreviewUrl);
       }
     };
@@ -102,22 +111,116 @@ export function PostComposer() {
     }
 
     setMediaFile(file);
+    setMediaUrl(null);
     setMediaType(isImage ? "image" : "video");
     setMediaPreviewUrl(previewUrl);
   }
 
   function removeMedia() {
     setMediaFile(null);
+    setMediaUrl(null);
     setMediaType(null);
     setMediaPreviewUrl(null);
+    if (mediaInputRef.current) mediaInputRef.current.value = "";
     setMediaError(null);
     setSubmitError(null);
+  }
+
+  async function resolveMediaUrls() {
+    if (!mediaFile) {
+      return {
+        imageUrl: mediaType === "image" ? mediaUrl : null,
+        videoUrl: mediaType === "video" ? mediaUrl : null,
+      };
+    }
+
+    setIsUploadingMedia(true);
+    try {
+      const uploadedMedia = await uploadPostMedia(mediaFile);
+      return {
+        imageUrl: uploadedMedia.mediaType === "image" ? uploadedMedia.mediaUrl : null,
+        videoUrl: uploadedMedia.mediaType === "video" ? uploadedMedia.mediaUrl : null,
+      };
+    } finally {
+      setIsUploadingMedia(false);
+    }
+  }
+
+  function clearComposer() {
+    setContent("");
+    setVisibility("public");
+    setActiveDraftId(null);
+    removeMedia();
+  }
+
+  async function handleSaveDraft() {
+    if ((!trimmedContent && !mediaFile && !mediaUrl) || isBusy) return;
+    setSubmitError(null);
+    try {
+      const media = await resolveMediaUrls();
+      const input = { content: trimmedContent, visibility, ...media };
+      const savedDraft = activeDraftId
+        ? await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input })
+        : await createDraftMutation.mutateAsync(input);
+      setActiveDraftId(savedDraft.id);
+      setMediaFile(null);
+      const savedMediaUrl = savedDraft.imageUrl ?? savedDraft.videoUrl;
+      setMediaUrl(savedMediaUrl);
+      setMediaType(savedDraft.imageUrl ? "image" : savedDraft.videoUrl ? "video" : null);
+      setMediaPreviewUrl(savedMediaUrl);
+    } catch (error) {
+      const apiMessage = isAxiosError<{ error?: { message?: string } }>(error) ? error.response?.data?.error?.message : null;
+      setSubmitError(apiMessage ?? (error instanceof Error ? error.message : "We couldn't save this draft. Please try again."));
+    }
+  }
+
+  function confirmDiscardComposerChanges() {
+    if (!activeDraftId) return trimmedContent || mediaFile || mediaUrl
+      ? window.confirm("Replace this unsaved post with another draft? Your current changes will be lost.")
+      : true;
+
+    const savedDraft = draftsQuery.data?.find(({ id }) => id === activeDraftId);
+    if (!savedDraft) return trimmedContent || mediaFile || mediaUrl
+      ? window.confirm("Replace this unsaved post with another draft? Your current changes will be lost.")
+      : true;
+
+    const savedMediaUrl = savedDraft.imageUrl ?? savedDraft.videoUrl;
+    const hasChanges = Boolean(mediaFile)
+      || trimmedContent !== savedDraft.content
+      || visibility !== savedDraft.visibility
+      || mediaUrl !== savedMediaUrl;
+    return !hasChanges || window.confirm("Discard your unsaved draft changes?");
+  }
+
+  function loadDraft(draft: NonNullable<typeof draftsQuery.data>[number]) {
+    if (!confirmDiscardComposerChanges()) return;
+    setContent(draft.content);
+    setVisibility(draft.visibility);
+    setActiveDraftId(draft.id);
+    setMediaFile(null);
+    const savedMediaUrl = draft.imageUrl ?? draft.videoUrl;
+    setMediaUrl(savedMediaUrl);
+    setMediaType(draft.imageUrl ? "image" : draft.videoUrl ? "video" : null);
+    setMediaPreviewUrl(savedMediaUrl);
+    setSubmitError(null);
+    setShowDrafts(false);
+  }
+
+  async function handleDeleteDraft(draftId: string) {
+    setSubmitError(null);
+    try {
+      await deleteDraftMutation.mutateAsync(draftId);
+      if (activeDraftId === draftId) setActiveDraftId(null);
+    } catch (error) {
+      const apiMessage = isAxiosError<{ error?: { message?: string } }>(error) ? error.response?.data?.error?.message : null;
+      setSubmitError(apiMessage ?? "We couldn't delete this draft. Please try again.");
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if ((!trimmedContent && !mediaFile) || isBusy) {
+    if ((!trimmedContent && !mediaFile && !mediaUrl) || isBusy) {
       return;
     }
 
@@ -125,35 +228,15 @@ export function PostComposer() {
     setSubmitError(null);
 
     try {
-      let imageUrl: string | undefined;
-      let videoUrl: string | undefined;
-
-      if (mediaFile) {
-        setIsUploadingMedia(true);
-
-        try {
-          const uploadedMedia = await uploadPostMedia(mediaFile);
-
-          if (uploadedMedia.mediaType === "image") {
-            imageUrl = uploadedMedia.mediaUrl;
-          } else {
-            videoUrl = uploadedMedia.mediaUrl;
-          }
-        } finally {
-          setIsUploadingMedia(false);
-        }
+      const media = await resolveMediaUrls();
+      if (activeDraftId) {
+        await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input: { content: trimmedContent, visibility, ...media } });
+        await publishDraftMutation.mutateAsync(activeDraftId);
+      } else {
+        await createPostMutation.mutateAsync({ content: trimmedContent, visibility, ...media });
       }
 
-      await createPostMutation.mutateAsync({
-        content: trimmedContent,
-        visibility,
-        imageUrl,
-        videoUrl,
-      });
-
-      setContent("");
-      setVisibility("public");
-      removeMedia();
+      clearComposer();
     } catch (error) {
       const apiMessage = isAxiosError<{ error?: { message?: string } }>(error)
         ? error.response?.data?.error?.message
@@ -189,6 +272,42 @@ export function PostComposer() {
           <Link to={paths.savedPosts} className="mt-2 inline-flex text-sm font-semibold text-blue-700 hover:underline">View saved posts</Link>
         </div>
       </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600" aria-live="polite">
+          {activeDraftId ? "Editing a saved draft" : "Start a new post"}
+        </p>
+        <div className="flex gap-2">
+          {activeDraftId ? <button type="button" onClick={() => { if (confirmDiscardComposerChanges()) clearComposer(); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">New post</button> : null}
+          <button
+            type="button"
+            onClick={() => setShowDrafts((open) => !open)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            aria-expanded={showDrafts}
+          >
+            Drafts{draftsQuery.data?.length ? ` (${draftsQuery.data.length})` : ""}
+          </button>
+        </div>
+      </div>
+
+      {showDrafts ? (
+        <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          {draftsQuery.isLoading ? <p className="text-sm text-slate-600">Loading drafts…</p> : null}
+          {draftsQuery.isError ? <p role="alert" className="text-sm text-red-600">Drafts could not be loaded.</p> : null}
+          {draftsQuery.data?.length === 0 ? <p className="text-sm text-slate-600">You have no saved drafts.</p> : null}
+          <ul className="space-y-2">
+            {draftsQuery.data?.map((draft) => (
+              <li key={draft.id} className="flex items-center gap-2 rounded-lg bg-white p-2">
+                <button type="button" onClick={() => loadDraft(draft)} className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-sm font-medium text-slate-800">{draft.content || (draft.imageUrl ? "Photo draft" : "Video draft")}</span>
+                  <span className="block text-xs text-slate-500">Saved {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(draft.updatedAt))}</span>
+                </button>
+                <button type="button" onClick={() => void handleDeleteDraft(draft.id)} disabled={isBusy} className="rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">Delete</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="mt-4">
         <Textarea
@@ -249,6 +368,7 @@ export function PostComposer() {
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
             <span>📎 Add photo or video</span>
             <input
+              ref={mediaInputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
               onChange={handleMediaChange}
@@ -277,17 +397,27 @@ export function PostComposer() {
             {remainingCharacters} characters remaining
           </p>
 
-          <button
-            type="submit"
-            disabled={(!trimmedContent && !mediaFile) || isBusy}
-            className="inline-flex items-center justify-center rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isUploadingMedia
-              ? "Uploading media..."
-              : createPostMutation.isPending
-                ? "Publishing..."
-                : "Publish post"}
-          </button>
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            <button
+              type="button"
+              onClick={() => void handleSaveDraft()}
+              disabled={(!trimmedContent && !mediaFile && !mediaUrl) || isBusy}
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {createDraftMutation.isPending || updateDraftMutation.isPending || isUploadingMedia ? "Saving draft…" : activeDraftId ? "Save draft changes" : "Save draft"}
+            </button>
+            <button
+              type="submit"
+              disabled={(!trimmedContent && !mediaFile && !mediaUrl) || isBusy}
+              className="inline-flex items-center justify-center rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isUploadingMedia
+                ? "Uploading media..."
+                : createPostMutation.isPending || publishDraftMutation.isPending
+                  ? "Publishing..."
+                  : activeDraftId ? "Publish draft" : "Publish post"}
+            </button>
+          </div>
         </div>
 
         {(submitError || createPostMutation.isError) && (

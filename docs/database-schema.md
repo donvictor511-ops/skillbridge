@@ -17,6 +17,15 @@ Apply the migration from `server/` with `npm run db:deploy` after reviewing the
 migration. Do not manually run this against a live database until the versioned
 migration has been pushed and the deployment is ready.
 
+## Post drafts (2026-11-28)
+
+`post_drafts` stores unpublished content, audience, and media URLs under the
+owning user. Every read, update, delete, and publish command is scoped by that
+user id. Publishing claims and removes the draft in the same transaction that
+creates the moderated post, so a repeated publish request cannot create a
+second post. The additive migration `20261128130000_add_post_drafts` depends on
+the post audience migration above.
+
 ## users
 
 | Column        | Type      | Rules                                  |

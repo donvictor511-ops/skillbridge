@@ -12,6 +12,7 @@ import type {
   CreateCommentInput,
   UpdateCommentInput,
   SharePostInput,
+  PostDraftPayload,
 } from "./posts.schema";
 
 const postAuthorSelect = {
@@ -330,6 +331,71 @@ export async function createPost(authorId: string, input: CreatePostInput) {
     return created;
   });
 
+  return formatPost(post);
+}
+
+const postDraftSelect = {
+  id: true,
+  content: true,
+  visibility: true,
+  imageUrl: true,
+  videoUrl: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.PostDraftSelect;
+
+export async function listPostDrafts(userId: string) {
+  return prisma.postDraft.findMany({
+    where: { userId },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    select: postDraftSelect,
+  });
+}
+
+export async function createPostDraft(userId: string, input: PostDraftPayload) {
+  return prisma.postDraft.create({
+    data: { userId, ...input, imageUrl: input.imageUrl ?? null, videoUrl: input.videoUrl ?? null },
+    select: postDraftSelect,
+  });
+}
+
+export async function updatePostDraft(userId: string, draftId: string, input: PostDraftPayload) {
+  const result = await prisma.postDraft.updateMany({
+    where: { id: draftId, userId },
+    data: { ...input, imageUrl: input.imageUrl ?? null, videoUrl: input.videoUrl ?? null },
+  });
+  if (result.count !== 1) throw new AppError(404, "POST_DRAFT_NOT_FOUND", "Draft not found.");
+  return prisma.postDraft.findFirstOrThrow({ where: { id: draftId, userId }, select: postDraftSelect });
+}
+
+export async function deletePostDraft(userId: string, draftId: string) {
+  const result = await prisma.postDraft.deleteMany({ where: { id: draftId, userId } });
+  if (result.count !== 1) throw new AppError(404, "POST_DRAFT_NOT_FOUND", "Draft not found.");
+}
+
+export async function publishPostDraft(userId: string, draftId: string) {
+  const draft = await prisma.postDraft.findFirst({ where: { id: draftId, userId }, select: postDraftSelect });
+  if (!draft) throw new AppError(404, "POST_DRAFT_NOT_FOUND", "Draft not found.");
+  const assessment = await assessContent(userId, draft.content, "post");
+  const post = await prisma.$transaction(async (tx) => {
+    const claim = await tx.postDraft.deleteMany({ where: { id: draftId, userId, updatedAt: draft.updatedAt } });
+    if (claim.count !== 1) {
+      throw new AppError(409, "POST_DRAFT_CHANGED", "This draft changed while it was publishing. Review it and try again.");
+    }
+    const created = await tx.post.create({
+      data: {
+        authorId: userId,
+        content: draft.content,
+        visibility: draft.visibility,
+        imageUrl: draft.imageUrl,
+        videoUrl: draft.videoUrl,
+        moderationStatus: assessment.status,
+      },
+      select: postSelect,
+    });
+    await saveModerationCase(tx, { contentType: "post", contentId: created.id, authorId: userId, content: draft.content }, assessment);
+    return created;
+  });
   return formatPost(post);
 }
 

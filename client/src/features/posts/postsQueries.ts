@@ -9,10 +9,13 @@ import type { InfiniteData } from "@tanstack/react-query";
 import {
   createComment,
   createPost,
+  createPostDraft,
+  deletePostDraft,
   deleteComment,
   deletePost,
   getComments,
   getPosts,
+  getPostDrafts,
   likePost,
   unlikePost,
   sharePostWithConnection,
@@ -20,6 +23,8 @@ import {
   undoRepost,
   updateComment,
   updatePost,
+  updatePostDraft,
+  publishPostDraft,
   reactToPost,
   toggleCommentLike,
   setPostBookmark,
@@ -32,13 +37,39 @@ import type {
   UpdatePostInput,
   PostsFeedResponse,
   PostReaction,
+  PostDraftInput,
 } from "./posts.types";
 
 export const postKeys = {
   all: ["posts"] as const,
   feed: () => [...postKeys.all, "feed"] as const,
   comments: (postId: string) => [...postKeys.all, "comments", postId] as const,
+  drafts: () => [...postKeys.all, "drafts"] as const,
 };
+
+export function usePostDrafts() {
+  return useQuery({ queryKey: postKeys.drafts(), queryFn: getPostDrafts, retry: false, staleTime: 15_000 });
+}
+
+export function useCreatePostDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: (input: PostDraftInput) => createPostDraft(input), onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.drafts() }) });
+}
+
+export function useUpdatePostDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ draftId, input }: { draftId: string; input: PostDraftInput }) => updatePostDraft(draftId, input), onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.drafts() }) });
+}
+
+export function useDeletePostDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: deletePostDraft, onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.drafts() }) });
+}
+
+export function usePublishPostDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: publishPostDraft, onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: postKeys.drafts() }), queryClient.invalidateQueries({ queryKey: postKeys.feed() })]) });
+}
 
 export function usePosts(bookmarksOnly = false) {
   return useInfiniteQuery({

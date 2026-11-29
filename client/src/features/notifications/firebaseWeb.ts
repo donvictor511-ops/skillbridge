@@ -1,10 +1,11 @@
 import { getApps, initializeApp } from "firebase/app";
-import { deleteToken, getMessaging, getToken, isSupported } from "firebase/messaging";
+import { deleteToken, getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getFirebaseWebConfig, registerNotificationDevice } from "./notificationsService";
 
 const firebaseAppName = "skillbridge-web-push";
 const browserIdStorageKey = "skillbridge.pushDeviceId";
 let fallbackBrowserId: string | null = null;
+const displayedForegroundNotificationIds = new Set<string>();
 
 function supportedBrowser(): boolean {
   return typeof window !== "undefined" && "Notification" in window && "serviceWorker" in navigator;
@@ -71,6 +72,60 @@ export async function enableBrowserPush(): Promise<void> {
   const token = await getToken(messaging, { vapidKey: config.vapidKey, serviceWorkerRegistration: registration });
   if (!token) throw new Error("Firebase did not return a browser registration token.");
   await registerNotificationDevice({ token, label: currentBrowserDeviceLabel() });
+}
+
+/** Show FCM notification messages as native notifications while SkillBridge is focused. */
+export async function subscribeToForegroundPush(): Promise<() => void> {
+  if (!supportedBrowser() || !(await isSupported()) || Notification.permission !== "granted") return () => undefined;
+
+  const config = await getFirebaseWebConfig();
+  if (!config) return () => undefined;
+
+  const app = getApps().find((candidate) => candidate.name === firebaseAppName)
+    ?? initializeApp({ apiKey: config.apiKey, authDomain: config.authDomain, projectId: config.projectId, appId: config.appId, messagingSenderId: config.messagingSenderId }, firebaseAppName);
+  const messaging = getMessaging(app);
+  const workerParams = new URLSearchParams({
+    apiKey: config.apiKey,
+    authDomain: config.authDomain,
+    projectId: config.projectId,
+    appId: config.appId,
+    messagingSenderId: config.messagingSenderId,
+  });
+  const workerUrl = `/firebase-messaging-sw.js?${workerParams.toString()}`;
+  const registration = await navigator.serviceWorker.getRegistration("/")
+    ?? await navigator.serviceWorker.register(workerUrl, { scope: "/" });
+
+  return onMessage(messaging, (payload) => {
+    const notificationId = payload.data?.notificationId;
+    if (notificationId && displayedForegroundNotificationIds.has(notificationId)) return;
+    const body = payload.notification?.body?.trim();
+    if (!body) return;
+
+    const rawUrl = payload.data?.url ?? "/notifications";
+    let url = "/notifications";
+    try {
+      const parsed = new URL(rawUrl, window.location.origin);
+      if (parsed.origin === window.location.origin) url = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      // Keep the safe in-app notification route for malformed click targets.
+    }
+
+    if (notificationId) displayedForegroundNotificationIds.add(notificationId);
+    void registration.showNotification(payload.notification?.title?.trim() || "SkillBridge", {
+      body,
+      icon: "/favicon.svg",
+      tag: notificationId ?? "skillbridge-notification",
+      data: { url, notificationId },
+    }).catch((error: unknown) => {
+      if (notificationId) displayedForegroundNotificationIds.delete(notificationId);
+      console.warn("Could not display a foreground browser notification.", error instanceof Error ? error.name : "UnknownError");
+    });
+
+    if (displayedForegroundNotificationIds.size > 500) {
+      const oldest = displayedForegroundNotificationIds.values().next().value;
+      if (oldest) displayedForegroundNotificationIds.delete(oldest);
+    }
+  });
 }
 
 export async function removeCurrentBrowserPush(): Promise<void> {

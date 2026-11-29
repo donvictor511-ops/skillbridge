@@ -4,6 +4,8 @@ import type {
   CreateCommentInput,
   CreatePostInput,
   Post,
+  PostDraft,
+  PostDraftInput,
   PostComment,
   PostsFeedResponse,
   PostReaction,
@@ -61,6 +63,30 @@ export async function getAuthorPosts(userId: string, cursor?: string, limit = 3)
 
 export async function createPost(input: CreatePostInput): Promise<Post> {
   const response = await apiClient.post<{ data: Post }>("/posts", input);
+  return response.data.data;
+}
+
+export async function getPostDrafts(): Promise<PostDraft[]> {
+  const response = await apiClient.get<{ data: PostDraft[] }>("/posts/drafts");
+  return response.data.data;
+}
+
+export async function createPostDraft(input: PostDraftInput): Promise<PostDraft> {
+  const response = await apiClient.post<{ data: PostDraft }>("/posts/drafts", input);
+  return response.data.data;
+}
+
+export async function updatePostDraft(draftId: string, input: PostDraftInput): Promise<PostDraft> {
+  const response = await apiClient.patch<{ data: PostDraft }>(`/posts/drafts/${encodeURIComponent(draftId)}`, input);
+  return response.data.data;
+}
+
+export async function deletePostDraft(draftId: string): Promise<void> {
+  await apiClient.delete(`/posts/drafts/${encodeURIComponent(draftId)}`);
+}
+
+export async function publishPostDraft(draftId: string): Promise<Post> {
+  const response = await apiClient.post<{ data: Post }>(`/posts/drafts/${encodeURIComponent(draftId)}/publish`);
   return response.data.data;
 }
 

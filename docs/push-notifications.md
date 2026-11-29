@@ -37,7 +37,7 @@ After adding variables, run `npm run db:deploy` in `server/` before restarting t
 
 Push starts disabled. A member must enable it from a user action in **Notification settings**, grant browser permission, and register that browser. Each browser/device is registered separately. Device ownership comes from the authenticated account, tokens are encrypted at rest, and one token cannot silently be reassigned to another account. Members can remove registrations from Notification settings. Invalid or expired FCM tokens are removed after delivery errors.
 
-Each notification is queued once in PostgreSQL. Workers claim rows atomically, retry temporary FCM errors with backoff, and use the notification ID as the Web Push tag so a retry replaces the same alert instead of stacking duplicates. Service worker setup uses Firebase's background messaging handler for notification payloads, and its click handler focuses an existing SkillBridge tab or opens the target page.
+Each notification is queued once in PostgreSQL. Workers claim rows atomically, retry temporary FCM errors with backoff, and use the notification ID as the Web Push tag so a retry replaces the same alert instead of stacking duplicates. While SkillBridge is focused, the page handles FCM's `onMessage` event and displays a native notification. When it is hidden or closed, FCM displays the notification payload through its service worker. Clicking an alert focuses an existing SkillBridge tab or opens the target page. Message alerts show the sender as the title and the actual text or media description as the body.
 
 ## Presence behavior
 

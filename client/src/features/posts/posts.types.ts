@@ -29,6 +29,23 @@ export interface Post {
   isBookmarkedByViewer: boolean;
 }
 
+export interface PostDraft {
+  id: string;
+  content: string;
+  visibility: PostVisibility;
+  imageUrl: string | null;
+  videoUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PostDraftInput {
+  content: string;
+  visibility: PostVisibility;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+}
+
 export interface PostComment {
   id: string;
   parentCommentId: string | null;

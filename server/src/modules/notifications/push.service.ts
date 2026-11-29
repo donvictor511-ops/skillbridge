@@ -108,8 +108,7 @@ async function sendPushNotification(notificationId: string, recipientId: string)
   ]);
   if (!notification || !preferences.pushEnabled || !preferences[pushCategory[notification.type]] || !devices.length) return "skipped";
 
-  const actorName = notification.actor.profile?.displayName;
-  const body = (actorName ? `${actorName} ${notification.message}` : notification.message).slice(0, 240);
+  const actorName = notification.actor.profile?.displayName?.trim();
   const url = notificationLink(notification.type, notification.resourceId);
   const messaging = getMessaging(firebaseApp);
   const retryableErrors: string[] = [];
@@ -125,7 +124,7 @@ async function sendPushNotification(notificationId: string, recipientId: string)
     const batch = devices.slice(offset, offset + 500);
     const result = await messaging.sendEachForMulticast({
       tokens: batch.map((device) => decryptDeviceToken(device.encryptedToken, env.firebaseDeviceTokenEncryptionKey!)),
-      notification: { title: "SkillBridge", body },
+      notification: { title: actorName || "SkillBridge", body: notification.message },
       data: { url, notificationId: notification.id },
       webpush: { notification: { tag: notification.id, renotify: false } },
     });

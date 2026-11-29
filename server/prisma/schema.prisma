@@ -268,6 +268,7 @@ model User {
   notificationsReceived   Notification[]            @relation("NotificationRecipient")
   notificationsSent       Notification[]            @relation("NotificationActor")
   posts                   Post[]
+  postDrafts              PostDraft[]
   postLikes               PostLike[]
   postCommentLikes        PostCommentLike[]
   postBookmarks           PostBookmark[]
@@ -840,6 +841,21 @@ model Post {
   @@index([repostOfId])
   @@index([visibility, createdAt])
   @@map("posts")
+}
+
+model PostDraft {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  content    String         @default("") @db.VarChar(3000)
+  visibility PostVisibility @default(public)
+  imageUrl   String?        @map("image_url") @db.VarChar(2048)
+  videoUrl   String?        @map("video_url") @db.VarChar(2048)
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@map("post_drafts")
 }
 
 model PostLike {

@@ -23,6 +23,11 @@ import {
   getBookmarkedPosts,
   savePostBookmark,
   removePostBookmark,
+  getPostDrafts,
+  createPostDraft,
+  updatePostDraft,
+  deletePostDraft,
+  publishPostDraft,
 } from "./posts.controller";
 import { uploadSinglePostMedia } from "../../middleware/uploadPostMedia";
 import { uploadPostMediaController } from "./posts.media.controller";
@@ -42,6 +47,11 @@ postsRouter.get("/bookmarks", requireAuth, getBookmarkedPosts);
 
 // All remaining Posts endpoints require authentication.
 postsRouter.use(requireAuth);
+postsRouter.get("/drafts", getPostDrafts);
+postsRouter.post("/drafts", requireWriteAccess, createPostDraft);
+postsRouter.patch("/drafts/:draftId", requireWriteAccess, updatePostDraft);
+postsRouter.delete("/drafts/:draftId", requireWriteAccess, deletePostDraft);
+postsRouter.post("/drafts/:draftId/publish", requireWriteAccess, publishPostDraft);
 // Upload images and short videos for posts and comments.
 postsRouter.post("/media", requireWriteAccess, uploadSinglePostMedia, uploadPostMediaController);
 

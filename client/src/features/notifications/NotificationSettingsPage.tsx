@@ -36,6 +36,7 @@ export function NotificationSettingsPage() {
     try {
       await enableBrowserPush();
       await preferencesMutation.mutateAsync({ pushEnabled: true });
+      window.dispatchEvent(new Event("skillbridge:push-enabled"));
       setMessage("Browser notifications are enabled on this device.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not enable browser notifications.");
@@ -62,7 +63,7 @@ export function NotificationSettingsPage() {
       <h2 className="flex items-center gap-2 text-lg font-semibold text-navy"><BellRing className="h-5 w-5 text-brand" />Delivery</h2>
       <div className="mt-4 divide-y divide-line">
         <PreferenceRow label="In-app notifications" description="Show updates in your SkillBridge notification center." checked={preferences.inAppEnabled} disabled={preferencesMutation.isPending} onChange={(value) => void setPreference("inAppEnabled", value)} />
-        <PreferenceRow label="Browser push notifications" description="Receive alerts when this site is not open, subject to browser and device support." checked={preferences.pushEnabled} disabled={preferencesMutation.isPending || busy} onChange={(value) => value ? void enablePush() : void setPreference("pushEnabled", false)} actionLabel={preferences.pushEnabled ? "Enabled" : "Enable on this browser"} />
+        <PreferenceRow label="Browser push notifications" description="Show popup alerts while you use SkillBridge and background alerts when the browser is hidden. Delivery while the browser is fully closed depends on the browser and device." checked={preferences.pushEnabled} disabled={preferencesMutation.isPending || busy} onChange={(value) => value ? void enablePush() : void setPreference("pushEnabled", false)} actionLabel={preferences.pushEnabled ? "Enabled" : "Enable on this browser"} />
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-page p-3">
         <p className="max-w-xl text-sm text-muted">Each phone or computer must be registered separately, even when browser push is already enabled for your account.</p>

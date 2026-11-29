@@ -14,6 +14,19 @@ export const postParamsSchema = z.object({
   postId: uuidSchema,
 });
 
+export const postDraftParamsSchema = z.object({ draftId: uuidSchema });
+
+export const postDraftPayloadSchema = z.object({
+  content: z.string().trim().max(3000).default(""),
+  visibility: z.enum(["public", "connections", "private"]).default("public"),
+  imageUrl: mediaUrlSchema,
+  videoUrl: mediaUrlSchema,
+}).refine((data) => !(data.imageUrl && data.videoUrl), {
+  message: "Attach either an image or a video, not both.",
+}).refine((data) => Boolean(data.content || data.imageUrl || data.videoUrl), {
+  message: "Add some text or attach an image or video before saving a draft.",
+});
+
 export const sharePostSchema = z.object({ recipientId: uuidSchema });
 
 export const commentParamsSchema = z.object({
@@ -89,6 +102,7 @@ export const postFeedQuerySchema = z.object({
 });
 
 export type CreatePostInput = z.infer<typeof createPostSchema>;
+export type PostDraftPayload = z.infer<typeof postDraftPayloadSchema>;
 export type UpdatePostInput = z.infer<typeof updatePostSchema>;
 export type CreateCommentInput = z.infer<typeof createCommentSchema>;
 export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;

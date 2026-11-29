@@ -7,6 +7,8 @@ import {
   createPostSchema,
   postFeedQuerySchema,
   postParamsSchema,
+  postDraftParamsSchema,
+  postDraftPayloadSchema,
   reactToPostSchema,
   sharePostSchema,
   updateCommentSchema,
@@ -33,6 +35,11 @@ import {
   toggleCommentLike as toggleCommentLikeService,
   savePostBookmark as savePostBookmarkService,
   removePostBookmark as removePostBookmarkService,
+  listPostDrafts as listPostDraftsService,
+  createPostDraft as createPostDraftService,
+  updatePostDraft as updatePostDraftService,
+  deletePostDraft as deletePostDraftService,
+  publishPostDraft as publishPostDraftService,
 } from "./posts.service";
 import type { AuthUser } from "../auth/auth.types";
 
@@ -100,6 +107,37 @@ export async function createPost(req: Request, res: Response): Promise<void> {
   const result = await createPostService(user.id, input);
 
   res.status(201).json({ data: result });
+}
+
+export async function getPostDrafts(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  res.status(200).json({ data: await listPostDraftsService(user.id) });
+}
+
+export async function createPostDraft(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const input = postDraftPayloadSchema.parse(req.body);
+  res.status(201).json({ data: await createPostDraftService(user.id, input) });
+}
+
+export async function updatePostDraft(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const { draftId } = postDraftParamsSchema.parse(req.params);
+  const input = postDraftPayloadSchema.parse(req.body);
+  res.status(200).json({ data: await updatePostDraftService(user.id, draftId, input) });
+}
+
+export async function deletePostDraft(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const { draftId } = postDraftParamsSchema.parse(req.params);
+  await deletePostDraftService(user.id, draftId);
+  res.status(204).send();
+}
+
+export async function publishPostDraft(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const { draftId } = postDraftParamsSchema.parse(req.params);
+  res.status(201).json({ data: await publishPostDraftService(user.id, draftId) });
 }
 
 export async function updatePost(req: Request, res: Response): Promise<void> {
