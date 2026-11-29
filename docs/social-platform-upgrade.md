@@ -16,6 +16,8 @@ Presence uses one database row per browser session. The client sends a heartbeat
 
 Push uses an authenticated device-registration API, encrypted FCM tokens, a PostgreSQL delivery queue, atomic delivery claims, and retry handling. Production Neon showed successful sends and skipped deliveries during the last 24 hours. That verifies API-side FCM acceptance for some notifications; it does not prove that a particular browser displayed them.
 
+The audit found no API rate limits. Authentication endpoints now limit attempts by a short-lived HMAC of the submitted email or reset token; authenticated mutations share a per-account 120-request-per-minute ceiling. The limiter keeps bounded, process-local state and does not store identifiers in the database. It provides per-instance protection; a shared store is required before horizontal API scaling to make limits consistent across instances.
+
 ## Implemented in this phase
 
 - Added a foreground Firebase `onMessage` listener so an alert can appear while SkillBridge is focused. Hidden or closed-page delivery remains handled by FCM and the service worker.
@@ -23,10 +25,11 @@ Push uses an authenticated device-registration API, encrypted FCM tokens, a Post
 - Added tests for text, photo, and voice-message previews.
 - Added authenticated, owner-scoped post draft list/create/update/delete/publish endpoints and client controls. Publishing claims and removes the draft in the same transaction as post creation.
 - Added a draft schema migration. It is not yet applied to Neon and the feature must not be considered live until that migration is deployed.
+- Added bounded rate limits to registration, login, password recovery, account appeals, and authenticated write requests. Responses use the shared API error format and include retry information.
 
 ## Verification
 
-- Server unit suite: 19 tests passed, including presence, push-queue, post-visibility, draft validation, and message-preview tests.
+- Server unit suite: 22 tests passed, including rate-limit behavior, presence, push-queue, post-visibility, draft validation, and message-preview tests.
 - Client production build: passed.
 - Firebase worker tests: 2 passed.
 - Targeted ESLint checks for the changed client files: passed.

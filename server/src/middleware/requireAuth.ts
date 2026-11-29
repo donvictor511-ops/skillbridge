@@ -5,6 +5,7 @@ import {
 } from "../modules/auth/auth.cookies";
 import { findUserBySessionToken } from "../modules/auth/session.service";
 import { AppError } from "../utils/appError";
+import { authenticatedMutationLimiter } from "./rateLimit";
 
 // The guard for protected routes. Put it before the controller:
 //   router.get('/me', requireAuth, me)
@@ -32,6 +33,16 @@ export async function requireAuth(
   }
 
   req.user = user;
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    const result = authenticatedMutationLimiter.consume(`user:${user.id}`);
+    res.setHeader("RateLimit-Limit", 120);
+    res.setHeader("RateLimit-Remaining", result.remaining);
+    res.setHeader("RateLimit-Reset", Math.ceil(result.resetAt / 1000));
+    if (!result.allowed) {
+      res.setHeader("Retry-After", result.retryAfterSeconds);
+      throw new AppError(429, "RATE_LIMITED", "You are making changes too quickly. Please wait before trying again.");
+    }
+  }
   next();
 }
 
