@@ -9,7 +9,10 @@ export const apiBaseURL: string = import.meta.env.PROD
 // service files that import this client, never directly from components.
 export const apiClient: AxiosInstance = axios.create({
   baseURL: apiBaseURL,
-  timeout: 10_000,
+  // Render's free instance can take 50 seconds or more to wake after idle.
+  // A 10-second client cutoff made the first request fail before the API was
+  // available, so allow enough time for the service to start.
+  timeout: 70_000,
   headers: { "Content-Type": "application/json" },
   // Send the session cookie to the API (and accept a new one).
   withCredentials: true,

@@ -18,15 +18,18 @@ Push uses an authenticated device-registration API, encrypted FCM tokens, a Post
 
 The audit found no API rate limits. Authentication endpoints now limit attempts by a short-lived HMAC of the submitted email or reset token; authenticated mutations share a per-account 120-request-per-minute ceiling. The limiter keeps bounded, process-local state and does not store identifiers in the database. It provides per-instance protection; a shared store is required before horizontal API scaling to make limits consistent across instances. Because production cookies are cross-site (`SameSite=None`), the API now also rejects browser mutation requests whose `Origin` differs from the configured frontend origin. Non-browser requests without an `Origin` remain supported.
 
+The live Render service is on its Free plan and displays a warning that idle wake-up may take 50 seconds or more. A live SkillBridge tab showed API requests timing out after 10 seconds, which caused the feed and drafts to fail while the service was waking. The shared browser API timeout is now 70 seconds to tolerate that documented cold start. A paid Render plan would remove this specific free-instance sleep behavior, but no plan upgrade was made.
+
 ## Implemented in this phase
 
 - Added a foreground Firebase `onMessage` listener so an alert can appear while SkillBridge is focused. Hidden or closed-page delivery remains handled by FCM and the service worker.
 - Kept the sender name in the notification title and the message preview in its body. Text messages preserve their sent content; image and audio messages identify the attachment.
 - Added tests for text, photo, and voice-message previews.
 - Added authenticated, owner-scoped post draft list/create/update/delete/publish endpoints and client controls. Publishing claims and removes the draft in the same transaction as post creation.
-- Added a draft schema migration. It is not yet applied to Neon and the feature must not be considered live until that migration is deployed.
+- Added a draft schema migration. A read-only query on the production Neon branch confirmed `20261128130000_add_post_drafts` has a finished Prisma migration record.
 - Added bounded rate limits to registration, login, password recovery, account appeals, and authenticated write requests. Responses use the shared API error format and include retry information.
 - Added a server-side origin check for browser mutations, with unit coverage for allowed, rejected, safe-method, and non-browser cases.
+- Increased the shared Axios timeout from 10 to 70 seconds so the first request can survive the Render Free instance's observed cold start.
 - Replaced stale security notes that said HTTPS cookie settings and rate limiting were missing; the notes now describe implemented controls and remaining security work.
 
 ## Verification
@@ -35,14 +38,15 @@ The audit found no API rate limits. Authentication endpoints now limit attempts 
 - Client production build: passed.
 - Firebase worker tests: 2 passed.
 - Targeted ESLint checks for the changed client files: passed.
+- Production Neon returned `true` for the post-drafts migration status query.
+- Render shows commit `129373b` deployed and live. The origin-check change is therefore deployed.
 - No live multi-account presence test or real foreground/background/closed-browser push test has been completed. Those require separate authenticated sessions, a registered browser on each device, and a real message delivery after deployment.
 
 ## Deployment and next checks
 
-1. Commit and push the reviewed code.
-2. Apply `20261128130000_add_post_drafts` to the production Neon database through the API deployment's migration command before using draft endpoints. The local `server/.env` points to localhost; do not use it as the production migration target. The last local `prisma migrate status` showed localhost was up to date; that does not verify Neon.
-3. Deploy the API on Render and client on Vercel.
-4. With two separate signed-in accounts, verify online/offline transitions while minimizing, closing, and disconnecting a browser; allow the documented stale-session timeout when a close event cannot reach the API.
-5. Send a real text, photo, and voice message to a registered device while the site is focused, hidden, and closed. Confirm one popup with the expected sender and body, and confirm that clicking it opens the conversation.
+1. Commit and push the client timeout change, then confirm its Vercel deployment.
+2. With two separate signed-in accounts, verify online/offline transitions while minimizing, closing, and disconnecting a browser; allow the documented stale-session timeout when a close event cannot reach the API.
+3. Send a real text, photo, and voice message to a registered device while the site is focused, hidden, and closed. Confirm one popup with the expected sender and body, and confirm that clicking it opens the conversation.
+4. Exercise first-request loading after Render has been idle, and decide whether the Free plan's cold-start delay is acceptable for this production app.
 
 Browser and operating-system support affect delivery after Chrome is fully closed. The application should report a delivery as verified only after the real-device checks above succeed.
