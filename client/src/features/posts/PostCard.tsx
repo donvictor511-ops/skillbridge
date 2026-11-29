@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Share2, Link2, Check, Repeat2, SmilePlus, MessageCircle, MoreHorizontal, Bookmark } from "lucide-react";
+import { Share2, Link2, Check, Repeat2, MessageCircle, MoreHorizontal, Bookmark } from "lucide-react";
 
 import { paths, profilePath } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
@@ -57,6 +57,8 @@ export function PostCard({ post }: PostCardProps) {
   const [editVisibility, setEditVisibility] = useState<PostVisibility>(post.visibility);
   const [showComments, setShowComments] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const reactionHoldTimer = useRef<number | null>(null);
+  const reactionHoldTriggered = useRef(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [showShareOptions, setShowShareOptions] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -151,6 +153,20 @@ export function PostCard({ post }: PostCardProps) {
     } catch {
       // The mutation error is displayed below.
     }
+  }
+
+  function beginReactionHold() {
+    reactionHoldTriggered.current = false;
+    if (reactionHoldTimer.current !== null) window.clearTimeout(reactionHoldTimer.current);
+    reactionHoldTimer.current = window.setTimeout(() => {
+      reactionHoldTriggered.current = true;
+      setShowReactionPicker(true);
+    }, 450);
+  }
+
+  function endReactionHold() {
+    if (reactionHoldTimer.current !== null) window.clearTimeout(reactionHoldTimer.current);
+    reactionHoldTimer.current = null;
   }
 
   async function handleRepost() {
@@ -385,23 +401,10 @@ export function PostCard({ post }: PostCardProps) {
         </div>
 
         <div data-post-actions className="mt-3 grid grid-cols-4 items-center gap-1 border-t border-slate-100 pt-2 sm:flex sm:gap-3 sm:pt-3">
-          <button
-            type="button"
-            onClick={handleLike}
-            disabled={isLikePending}
-            aria-pressed={post.isLikedByViewer}
-            className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-xs font-semibold transition disabled:opacity-50 sm:gap-2 sm:px-3 sm:text-sm ${
-                post.viewerReaction
-                ? "bg-blue-50 text-blue-700"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            <span aria-hidden="true">{reactionOptions.find(({ key }) => key === post.viewerReaction)?.emoji ?? "👍"}</span>
-            {post.viewerReaction ? reactionOptions.find(({ key }) => key === post.viewerReaction)?.label : "Like"}
-          </button>
-
-          <div className="relative hidden min-w-0 sm:block">
-            <button type="button" onClick={() => setShowReactionPicker((open) => !open)} aria-label="Choose a reaction" aria-expanded={showReactionPicker} disabled={isLikePending} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"><SmilePlus className="h-4 w-4" />React</button>
+          <div className="relative min-w-0 flex-1" onMouseEnter={() => setShowReactionPicker(true)} onMouseLeave={() => setShowReactionPicker(false)} onTouchStart={beginReactionHold} onTouchEnd={endReactionHold} onTouchCancel={endReactionHold} onContextMenu={(event) => event.preventDefault()}>
+            <button type="button" onPointerDown={(event) => { if (event.pointerType !== "mouse") beginReactionHold(); }} onPointerUp={endReactionHold} onPointerLeave={endReactionHold} onClick={() => { if (reactionHoldTriggered.current) { reactionHoldTriggered.current = false; return; } void handleLike(); }} disabled={isLikePending} aria-pressed={Boolean(post.viewerReaction)} aria-label={post.viewerReaction ? `Reacted ${post.viewerReaction}; tap to remove` : "Like post; hover or press and hold for reactions"} className={`flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-xs font-semibold transition disabled:opacity-50 sm:gap-2 sm:px-3 sm:text-sm ${post.viewerReaction ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100"}`}>
+              <span aria-hidden="true">{reactionOptions.find(({ key }) => key === post.viewerReaction)?.emoji ?? "👍"}</span>{post.viewerReaction ? reactionOptions.find(({ key }) => key === post.viewerReaction)?.label : "Like"}
+            </button>
             {showReactionPicker ? <div role="group" aria-label="Post reactions" className="absolute bottom-full left-0 z-30 mb-2 flex gap-1 rounded-full border border-line bg-surface p-2 shadow-card">{reactionOptions.map(({ key, emoji, label }) => <button key={key} type="button" title={label} aria-label={label} onClick={() => void handleReaction(key)} disabled={isLikePending} className={`grid h-10 w-10 place-items-center rounded-full text-xl transition hover:-translate-y-1 hover:bg-brand/10 disabled:opacity-50 ${post.viewerReaction === key ? "bg-brand/10" : ""}`}>{emoji}</button>)}</div> : null}
           </div>
 
@@ -475,8 +478,6 @@ export function PostCard({ post }: PostCardProps) {
               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />More
             </button>
             {showMoreActions ? <div className="absolute bottom-full right-0 z-30 mb-2 w-56 rounded-xl border border-line bg-surface p-2 shadow-card">
-              <p className="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted">React to post</p>
-              <div className="flex justify-around py-1">{reactionOptions.map(({ key, emoji, label }) => <button key={key} type="button" title={label} aria-label={label} onClick={() => { void handleReaction(key); setShowMoreActions(false); }} disabled={isLikePending} className={`grid h-9 w-9 place-items-center rounded-full text-xl hover:bg-brand/10 disabled:opacity-50 ${post.viewerReaction === key ? "bg-brand/10" : ""}`}>{emoji}</button>)}</div>
               <button type="button" onClick={() => { void handleRepost(); setShowMoreActions(false); }} disabled={repostMutation.isPending || undoRepostMutation.isPending || (isOwner && !post.repostOf)} aria-pressed={post.isRepostedByViewer} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-page disabled:opacity-50"><Repeat2 className="h-4 w-4" />{post.isRepostedByViewer ? "Undo repost" : "Repost"}</button>
             </div> : null}
           </div>
