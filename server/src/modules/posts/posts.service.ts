@@ -33,6 +33,7 @@ const postSelect = {
   visibility: true,
   moderationStatus: true,
   imageUrl: true,
+  imageUrls: true,
   videoUrl: true,
   createdAt: true,
   updatedAt: true,
@@ -45,6 +46,7 @@ const postSelect = {
       id: true,
       content: true,
       imageUrl: true,
+      imageUrls: true,
       videoUrl: true,
       author: { select: postAuthorSelect },
     },
@@ -112,6 +114,7 @@ function formatPost(
     content: source?.content ?? post.content,
     moderationStatus: post.moderationStatus,
     imageUrl: source?.imageUrl ?? post.imageUrl,
+    imageUrls: source?.imageUrls?.length ? source.imageUrls : post.imageUrls.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : [],
     videoUrl: source?.videoUrl ?? post.videoUrl,
     createdAt: post.createdAt.toISOString(),
     updatedAt: post.updatedAt.toISOString(),
@@ -322,6 +325,7 @@ export async function createPost(authorId: string, input: CreatePostInput) {
         content: input.content,
         visibility: input.visibility,
         imageUrl: input.imageUrl ?? null,
+        imageUrls: input.imageUrls ?? (input.imageUrl ? [input.imageUrl] : []),
         videoUrl: input.videoUrl ?? null,
         moderationStatus: assessment.status,
       },
@@ -339,6 +343,7 @@ const postDraftSelect = {
   content: true,
   visibility: true,
   imageUrl: true,
+  imageUrls: true,
   videoUrl: true,
   createdAt: true,
   updatedAt: true,
@@ -354,7 +359,7 @@ export async function listPostDrafts(userId: string) {
 
 export async function createPostDraft(userId: string, input: PostDraftPayload) {
   return prisma.postDraft.create({
-    data: { userId, ...input, imageUrl: input.imageUrl ?? null, videoUrl: input.videoUrl ?? null },
+    data: { userId, ...input, imageUrl: input.imageUrl ?? null, imageUrls: input.imageUrls ?? (input.imageUrl ? [input.imageUrl] : []), videoUrl: input.videoUrl ?? null },
     select: postDraftSelect,
   });
 }
@@ -362,7 +367,7 @@ export async function createPostDraft(userId: string, input: PostDraftPayload) {
 export async function updatePostDraft(userId: string, draftId: string, input: PostDraftPayload) {
   const result = await prisma.postDraft.updateMany({
     where: { id: draftId, userId },
-    data: { ...input, imageUrl: input.imageUrl ?? null, videoUrl: input.videoUrl ?? null },
+    data: { ...input, imageUrl: input.imageUrl ?? null, imageUrls: input.imageUrls ?? (input.imageUrl ? [input.imageUrl] : []), videoUrl: input.videoUrl ?? null },
   });
   if (result.count !== 1) throw new AppError(404, "POST_DRAFT_NOT_FOUND", "Draft not found.");
   return prisma.postDraft.findFirstOrThrow({ where: { id: draftId, userId }, select: postDraftSelect });
@@ -388,6 +393,7 @@ export async function publishPostDraft(userId: string, draftId: string) {
         content: draft.content,
         visibility: draft.visibility,
         imageUrl: draft.imageUrl,
+        imageUrls: draft.imageUrls,
         videoUrl: draft.videoUrl,
         moderationStatus: assessment.status,
       },
@@ -463,7 +469,11 @@ export async function updatePost(
     data: {
       ...(input.content !== undefined ? { content: input.content } : {}),
       ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
-      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+      ...(input.imageUrls !== undefined
+        ? { imageUrls: input.imageUrls, imageUrl: input.imageUrls[0] ?? null }
+        : input.imageUrl !== undefined
+          ? { imageUrl: input.imageUrl, imageUrls: input.imageUrl ? [input.imageUrl] : [] }
+          : {}),
       ...(input.videoUrl !== undefined ? { videoUrl: input.videoUrl } : {}),
     },
   });

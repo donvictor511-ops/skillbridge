@@ -9,6 +9,7 @@ const mediaUrlSchema = z
   .refine((url) => url.startsWith("https://"), "Media URLs must use HTTPS.")
   .nullable()
   .optional();
+const imageUrlsSchema = z.array(z.string().url().max(2048).refine((url) => url.startsWith("https://"), "Media URLs must use HTTPS.")).max(10).optional();
 
 export const postParamsSchema = z.object({
   postId: uuidSchema,
@@ -20,10 +21,11 @@ export const postDraftPayloadSchema = z.object({
   content: z.string().trim().max(3000).default(""),
   visibility: z.enum(["public", "connections", "private"]).default("public"),
   imageUrl: mediaUrlSchema,
+  imageUrls: imageUrlsSchema,
   videoUrl: mediaUrlSchema,
-}).refine((data) => !(data.imageUrl && data.videoUrl), {
+}).refine((data) => !((data.imageUrl || data.imageUrls?.length) && data.videoUrl), {
   message: "Attach either an image or a video, not both.",
-}).refine((data) => Boolean(data.content || data.imageUrl || data.videoUrl), {
+}).refine((data) => Boolean(data.content || data.imageUrl || data.imageUrls?.length || data.videoUrl), {
   message: "Add some text or attach an image or video before saving a draft.",
 });
 
@@ -38,10 +40,11 @@ export const createPostSchema = z.object({
   content: z.string().trim().max(3000).default(""),
   visibility: z.enum(["public", "connections", "private"]).default("public"),
   imageUrl: mediaUrlSchema,
+  imageUrls: imageUrlsSchema,
   videoUrl: mediaUrlSchema,
-}).refine((data) => !(data.imageUrl && data.videoUrl), {
+}).refine((data) => !((data.imageUrl || data.imageUrls?.length) && data.videoUrl), {
   message: "Attach either an image or a video, not both.",
-}).refine((data) => Boolean(data.content || data.imageUrl || data.videoUrl), {
+}).refine((data) => Boolean(data.content || data.imageUrl || data.imageUrls?.length || data.videoUrl), {
   message: "Add some text or attach an image or video.",
 });
 
@@ -50,9 +53,10 @@ export const updatePostSchema = z
     content: z.string().trim().min(1).max(3000).optional(),
     visibility: z.enum(["public", "connections", "private"]).optional(),
     imageUrl: mediaUrlSchema,
+    imageUrls: imageUrlsSchema,
     videoUrl: mediaUrlSchema,
   })
-  .refine((data) => !(data.imageUrl && data.videoUrl), {
+  .refine((data) => !((data.imageUrl || data.imageUrls?.length) && data.videoUrl), {
     message: "Attach either an image or a video, not both.",
   })
   .refine(
@@ -60,6 +64,7 @@ export const updatePostSchema = z
       data.content !== undefined ||
       data.visibility !== undefined ||
       data.imageUrl !== undefined ||
+      data.imageUrls !== undefined ||
       data.videoUrl !== undefined,
     {
       message: "Provide content, imageUrl, or videoUrl to update.",

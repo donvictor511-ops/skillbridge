@@ -14,6 +14,7 @@ export interface Post {
   content: string;
   visibility: PostVisibility;
   imageUrl: string | null;
+  imageUrls: string[];
   videoUrl: string | null;
   createdAt: string;
   updatedAt: string;
@@ -34,6 +35,7 @@ export interface PostDraft {
   content: string;
   visibility: PostVisibility;
   imageUrl: string | null;
+  imageUrls: string[];
   videoUrl: string | null;
   createdAt: string;
   updatedAt: string;
@@ -43,6 +45,7 @@ export interface PostDraftInput {
   content: string;
   visibility: PostVisibility;
   imageUrl?: string | null;
+  imageUrls?: string[];
   videoUrl?: string | null;
 }
 
@@ -75,6 +78,7 @@ export interface CreatePostInput {
   content: string;
   visibility: PostVisibility;
   imageUrl?: string | null;
+  imageUrls?: string[];
   videoUrl?: string | null;
 }
 
@@ -82,6 +86,7 @@ export interface UpdatePostInput {
   content?: string;
   visibility?: PostVisibility;
   imageUrl?: string | null;
+  imageUrls?: string[];
   videoUrl?: string | null;
 }
 

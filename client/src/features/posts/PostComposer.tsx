@@ -7,6 +7,7 @@ import { paths } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
 import { Textarea } from "../../components/ui/Textarea";
 import { useMyProfile } from "../profiles/profileQueries";
+import { useGlobalSearch } from "../search/searchQueries";
 import { useCreatePost, useCreatePostDraft, useDeletePostDraft, usePostDrafts, usePublishPostDraft, useUpdatePostDraft } from "./postsQueries";
 import { uploadPostMedia } from "./postsService";
 import type { PostVisibility } from "./posts.types";
@@ -24,6 +25,9 @@ export function PostComposer() {
   const [content, setContent] = useState("");
   const [visibility, setVisibility] = useState<PostVisibility>("public");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
+  const [savedImageUrls, setSavedImageUrls] = useState<string[]>([]);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<MediaType | null>(null);
@@ -32,6 +36,9 @@ export function PostComposer() {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [mentionQuery, setMentionQuery] = useState("");
+  const [mentionStart, setMentionStart] = useState<number | null>(null);
+  const [mentionCursor, setMentionCursor] = useState(0);
   const mediaInputRef = useRef<HTMLInputElement>(null);
 
   const profileQuery = useMyProfile();
@@ -43,9 +50,27 @@ export function PostComposer() {
   const publishDraftMutation = usePublishPostDraft();
 
   const profile = profileQuery.data;
+  const mentionResults = useGlobalSearch(mentionQuery, Boolean(mentionQuery));
   const trimmedContent = content.trim();
   const remainingCharacters = MAX_POST_LENGTH - content.length;
   const isBusy = createPostMutation.isPending || createDraftMutation.isPending || updateDraftMutation.isPending || deleteDraftMutation.isPending || publishDraftMutation.isPending || isUploadingMedia;
+
+  function handleContentChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    const next = event.target.value;
+    const cursor = event.target.selectionStart;
+    setMentionCursor(cursor);
+    setContent(next);
+    const match = next.slice(0, cursor).match(/(?:^|\s)@([\p{L}\p{N}_]{2,30})$/u);
+    if (match) { setMentionQuery(match[1]); setMentionStart(cursor - match[1].length - 1); }
+    else { setMentionQuery(""); setMentionStart(null); }
+  }
+
+  function insertMention(name: string) {
+    if (mentionStart === null) return;
+    const next = `${content.slice(0, mentionStart)}@${name} ${content.slice(mentionCursor)}`;
+    setContent(next); setMentionQuery(""); setMentionStart(null);
+    setMentionCursor(mentionStart + name.length + 2);
+  }
 
   useEffect(() => {
     return () => {
@@ -56,7 +81,8 @@ export function PostComposer() {
   }, [mediaPreviewUrl]);
 
   async function handleMediaChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const selectedFiles = Array.from(event.target.files ?? []);
+    const file = selectedFiles[0];
 
     if (!file) return;
 
@@ -76,6 +102,15 @@ export function PostComposer() {
       setMediaError("Choose a JPEG, PNG, WebP, MP4, or WebM file.");
       event.target.value = "";
       return;
+    }
+
+    if (selectedFiles.length > 1) {
+      if (selectedFiles.length > 10 || !selectedFiles.every((item) => ALLOWED_IMAGE_TYPES.includes(item.type))) {
+        setMediaError("Choose up to 10 images. A video must be selected alone."); event.target.value = ""; return;
+      }
+      if (selectedFiles.some((item) => item.size > MAX_MEDIA_SIZE)) { setMediaError("Each image must not exceed 25 MB."); event.target.value = ""; return; }
+      setImageFiles(selectedFiles); setImagePreviewUrls(selectedFiles.map((item) => URL.createObjectURL(item))); setSavedImageUrls([]);
+      setMediaFile(null); setMediaUrl(null); setMediaType("image"); setMediaPreviewUrl(null); return;
     }
 
     const previewUrl = URL.createObjectURL(file);
@@ -111,6 +146,7 @@ export function PostComposer() {
     }
 
     setMediaFile(file);
+    setImageFiles([]); setImagePreviewUrls([]); setSavedImageUrls(isImage ? [mediaUrl ?? ""].filter(Boolean) : []);
     setMediaUrl(null);
     setMediaType(isImage ? "image" : "video");
     setMediaPreviewUrl(previewUrl);
@@ -118,6 +154,7 @@ export function PostComposer() {
 
   function removeMedia() {
     setMediaFile(null);
+    setImageFiles([]); setImagePreviewUrls([]); setSavedImageUrls([]);
     setMediaUrl(null);
     setMediaType(null);
     setMediaPreviewUrl(null);
@@ -127,6 +164,12 @@ export function PostComposer() {
   }
 
   async function resolveMediaUrls() {
+    if (imageFiles.length) {
+      setIsUploadingMedia(true);
+      try { const uploaded = await Promise.all(imageFiles.map(uploadPostMedia)); const imageUrls = uploaded.map((item) => item.mediaUrl); return { imageUrl: imageUrls[0] ?? null, imageUrls, videoUrl: null }; }
+      finally { setIsUploadingMedia(false); }
+    }
+    if (savedImageUrls.length) return { imageUrl: savedImageUrls[0], imageUrls: savedImageUrls, videoUrl: null };
     if (!mediaFile) {
       return {
         imageUrl: mediaType === "image" ? mediaUrl : null,
@@ -154,7 +197,7 @@ export function PostComposer() {
   }
 
   async function handleSaveDraft() {
-    if ((!trimmedContent && !mediaFile && !mediaUrl) || isBusy) return;
+    if ((!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy) return;
     setSubmitError(null);
     try {
       const media = await resolveMediaUrls();
@@ -164,6 +207,7 @@ export function PostComposer() {
         : await createDraftMutation.mutateAsync(input);
       setActiveDraftId(savedDraft.id);
       setMediaFile(null);
+      setImageFiles([]); setImagePreviewUrls([]); setSavedImageUrls(savedDraft.imageUrls ?? []);
       const savedMediaUrl = savedDraft.imageUrl ?? savedDraft.videoUrl;
       setMediaUrl(savedMediaUrl);
       setMediaType(savedDraft.imageUrl ? "image" : savedDraft.videoUrl ? "video" : null);
@@ -175,12 +219,12 @@ export function PostComposer() {
   }
 
   function confirmDiscardComposerChanges() {
-    if (!activeDraftId) return trimmedContent || mediaFile || mediaUrl
+    if (!activeDraftId) return trimmedContent || mediaFile || mediaUrl || imageFiles.length || savedImageUrls.length
       ? window.confirm("Replace this unsaved post with another draft? Your current changes will be lost.")
       : true;
 
     const savedDraft = draftsQuery.data?.find(({ id }) => id === activeDraftId);
-    if (!savedDraft) return trimmedContent || mediaFile || mediaUrl
+    if (!savedDraft) return trimmedContent || mediaFile || mediaUrl || imageFiles.length || savedImageUrls.length
       ? window.confirm("Replace this unsaved post with another draft? Your current changes will be lost.")
       : true;
 
@@ -198,6 +242,7 @@ export function PostComposer() {
     setVisibility(draft.visibility);
     setActiveDraftId(draft.id);
     setMediaFile(null);
+    setImageFiles([]); setImagePreviewUrls([]); setSavedImageUrls(draft.imageUrls ?? (draft.imageUrl ? [draft.imageUrl] : []));
     const savedMediaUrl = draft.imageUrl ?? draft.videoUrl;
     setMediaUrl(savedMediaUrl);
     setMediaType(draft.imageUrl ? "image" : draft.videoUrl ? "video" : null);
@@ -220,7 +265,7 @@ export function PostComposer() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if ((!trimmedContent && !mediaFile && !mediaUrl) || isBusy) {
+    if ((!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy) {
       return;
     }
 
@@ -316,10 +361,15 @@ export function PostComposer() {
           rows={4}
           value={content}
           maxLength={MAX_POST_LENGTH}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={handleContentChange}
           disabled={isBusy}
           className="min-h-28"
         />
+        {mentionQuery && mentionStart !== null ? <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="listbox" aria-label="Mention suggestions">
+          {mentionResults.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Searching people…</p> : null}
+          {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}
+          {mentionResults.isSuccess && mentionResults.data.groups.people.length === 0 ? <p className="px-3 py-2 text-sm text-slate-500">No matching people found.</p> : null}
+        </div> : null}
 
         <label className="mt-3 flex w-fit flex-col gap-1 text-sm font-medium text-slate-700">
           Who can see this post?
@@ -336,6 +386,7 @@ export function PostComposer() {
           <span className="text-xs font-normal text-slate-500">Your profile privacy setting may further limit access.</span>
         </label>
 
+        {imagePreviewUrls.length || savedImageUrls.length ? <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">{(imagePreviewUrls.length ? imagePreviewUrls : savedImageUrls).map((url, index) => <img key={`${url}-${index}`} src={url} alt={`Image preview ${index + 1}`} className="h-32 w-full rounded-xl border border-slate-200 object-cover" />)}<button type="button" onClick={removeMedia} disabled={isBusy} className="col-span-full rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">Remove all images</button></div> : null}
         {mediaPreviewUrl && mediaType && (
           <div className="relative mt-4 overflow-hidden rounded-xl border border-slate-200">
             {mediaType === "image" ? (
@@ -370,6 +421,7 @@ export function PostComposer() {
             <input
               ref={mediaInputRef}
               type="file"
+              multiple
               accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
               onChange={handleMediaChange}
               disabled={isBusy}
@@ -401,14 +453,14 @@ export function PostComposer() {
             <button
               type="button"
               onClick={() => void handleSaveDraft()}
-              disabled={(!trimmedContent && !mediaFile && !mediaUrl) || isBusy}
+              disabled={(!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy}
               className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {createDraftMutation.isPending || updateDraftMutation.isPending || isUploadingMedia ? "Saving draft…" : activeDraftId ? "Save draft changes" : "Save draft"}
             </button>
             <button
               type="submit"
-              disabled={(!trimmedContent && !mediaFile && !mediaUrl) || isBusy}
+              disabled={(!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy}
               className="inline-flex items-center justify-center rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isUploadingMedia

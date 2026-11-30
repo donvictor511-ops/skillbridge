@@ -23,6 +23,7 @@ import {
 import { CommentSection } from "./CommentSection";
 import { ContentReportButton } from "./ContentReportButton";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
+import { uploadPostMedia } from "./postsService";
 
 import type { Post, PostReaction, PostVisibility } from "./posts.types";
 
@@ -55,6 +56,10 @@ export function PostCard({ post }: PostCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [editVisibility, setEditVisibility] = useState<PostVisibility>(post.visibility);
+  const [editImageUrls, setEditImageUrls] = useState<string[]>(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
+  const [editImageFiles, setEditImageFiles] = useState<File[]>([]);
+  const [editImagePreviews, setEditImagePreviews] = useState<string[]>([]);
+  const [editMediaError, setEditMediaError] = useState<string | null>(null);
   const [showComments, setShowComments] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const reactionHoldTimer = useRef<number | null>(null);
@@ -132,6 +137,12 @@ export function PostCard({ post }: PostCardProps) {
   const encodedPostUrl = encodeURIComponent(postUrl);
   const encodedShareText = encodeURIComponent(post.content.slice(0, 240));
 
+  function renderPostContent(content: string) {
+    return content.split(/(#[\p{L}\p{N}_]{2,})/gu).map((part, index) => part.startsWith("#")
+      ? <Link key={`${part}-${index}`} to={`${paths.search}?q=${encodeURIComponent(part)}`} className="font-medium text-brand hover:underline">{part}</Link>
+      : <span key={index}>{part}</span>);
+  }
+
   async function handleLike() {
     try {
       if (post.isLikedByViewer) {
@@ -190,11 +201,15 @@ export function PostCard({ post }: PostCardProps) {
     }
 
     try {
+      const uploadedImages = await Promise.all(editImageFiles.map(uploadPostMedia));
       await updateMutation.mutateAsync({
         postId: post.id,
-        input: { content: trimmedContent, visibility: editVisibility },
+        input: { content: trimmedContent, visibility: editVisibility, ...(post.videoUrl ? {} : { imageUrls: [...editImageUrls, ...uploadedImages.map(({ mediaUrl }) => mediaUrl)] }) },
       });
 
+      editImagePreviews.forEach((url) => URL.revokeObjectURL(url));
+      setEditImageFiles([]);
+      setEditImagePreviews([]);
       setIsEditing(false);
     } catch {
       // The mutation error is displayed below.
@@ -220,8 +235,27 @@ export function PostCard({ post }: PostCardProps) {
   function cancelEditing() {
     setEditContent(post.content);
     setEditVisibility(post.visibility);
+    editImagePreviews.forEach((url) => URL.revokeObjectURL(url));
+    setEditImageUrls(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
+    setEditImageFiles([]);
+    setEditImagePreviews([]);
+    setEditMediaError(null);
     setIsEditing(false);
     updateMutation.reset();
+  }
+
+  function handleEditImageSelection(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    const validTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (editImageUrls.length + editImageFiles.length + files.length > 10 || files.some((file) => !validTypes.includes(file.type) || file.size > 25 * 1024 * 1024)) {
+      setEditMediaError("Choose up to 10 JPG, PNG, or WebP images, each no larger than 25 MB.");
+      event.target.value = "";
+      return;
+    }
+    setEditMediaError(null);
+    setEditImageFiles((current) => [...current, ...files]);
+    setEditImagePreviews((current) => [...current, ...files.map((file) => URL.createObjectURL(file))]);
+    event.target.value = "";
   }
 
   return (
@@ -287,6 +321,9 @@ export function PostCard({ post }: PostCardProps) {
                   onClick={() => {
                     setEditContent(post.content);
                     setEditVisibility(post.visibility);
+                    setEditImageUrls(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
+                    setEditImageFiles([]);
+                    setEditImagePreviews([]);
                     setIsEditing(true);
                   }}
                   className="text-sm font-medium text-slate-600 hover:text-blue-700"
@@ -332,6 +369,16 @@ export function PostCard({ post }: PostCardProps) {
                 </select>
               </label>
 
+              {!post.videoUrl ? <div className="space-y-2">
+                <p className="text-sm font-medium text-slate-700">Images ({editImageUrls.length + editImageFiles.length}/10)</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {editImageUrls.map((url, index) => <div key={`${url}-${index}`} className="relative"><img src={url} alt={`Post image ${index + 1}`} className="h-28 w-full rounded-lg object-cover" /><button type="button" onClick={() => setEditImageUrls((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove image ${index + 1}`} className="absolute right-1 top-1 rounded-full bg-white/95 px-2 py-1 text-xs font-semibold text-red-700 shadow">Remove</button></div>)}
+                  {editImagePreviews.map((url, index) => <div key={url} className="relative"><img src={url} alt={`New post image ${index + 1}`} className="h-28 w-full rounded-lg object-cover" /><button type="button" onClick={() => { URL.revokeObjectURL(url); setEditImagePreviews((current) => current.filter((_, itemIndex) => itemIndex !== index)); setEditImageFiles((current) => current.filter((_, itemIndex) => itemIndex !== index)); }} aria-label={`Remove new image ${index + 1}`} className="absolute right-1 top-1 rounded-full bg-white/95 px-2 py-1 text-xs font-semibold text-red-700 shadow">Remove</button></div>)}
+                </div>
+                {editImageUrls.length + editImageFiles.length < 10 ? <label className="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Add images<input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={handleEditImageSelection} className="sr-only" /></label> : null}
+                {editMediaError ? <p role="alert" className="text-sm text-red-600">{editMediaError}</p> : null}
+              </div> : null}
+
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
@@ -361,19 +408,14 @@ export function PostCard({ post }: PostCardProps) {
               )}
             </div>
           ) : (
-            <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">
-              {post.content}
-            </p>
+            <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{renderPostContent(post.content)}</p>
           )}
 
-          {!isEditing && post.imageUrl && (
-            <img
-              src={post.imageUrl}
-              alt="Post attachment"
-              loading="lazy"
-              className="mt-4 max-h-[480px] w-full rounded-xl border border-slate-100 object-contain"
-            />
-          )}
+          {!isEditing && (post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []).length > 0 ? (
+            <div className={`mt-4 grid gap-2 overflow-hidden rounded-xl ${post.imageUrls.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+              {(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []).map((imageUrl, index) => <img key={`${imageUrl}-${index}`} src={imageUrl} alt={`Post attachment ${index + 1}`} loading="lazy" className="max-h-[480px] min-h-0 w-full rounded-xl border border-slate-100 object-cover" />)}
+            </div>
+          ) : null}
 
           {!isEditing && post.videoUrl && (
             <video
