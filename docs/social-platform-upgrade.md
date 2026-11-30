@@ -36,6 +36,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Added a weekly trending-hashtag panel to Discover, ranked by distinct public posts and filtered through post visibility, blocks, and mutes.
 - Added author-controlled post comments: authors can turn off new comments and replies while leaving the discussion readable; the API enforces the setting.
 - Added the additive `20261130160000_add_post_comment_controls` migration with a default that keeps existing posts open to comments.
+- Added an authenticated `My connections` feed scope that includes the caller's own posts and posts by accepted connections.
 - Increased the shared Axios timeout from 10 to 70 seconds so the first request can survive the Render Free instance's observed cold start.
 - Replaced stale security notes that said HTTPS cookie settings and rate limiting were missing; the notes now describe implemented controls and remaining security work.
 

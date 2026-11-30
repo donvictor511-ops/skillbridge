@@ -242,6 +242,18 @@ export async function listPosts(
   query: PostFeedQuery,
   bookmarksOnly = false,
 ) {
+  if (query.scope === "connections" && !viewer) {
+    throw new AppError(401, "LOGIN_REQUIRED", "Log in to view your connections feed.");
+  }
+  const networkAuthorWhere: Prisma.PostWhereInput | undefined = query.scope === "connections" && viewer
+    ? {
+        OR: [
+          { authorId: viewer.id },
+          { author: { is: { connectionsLow: { some: { userHighId: viewer.id, status: "accepted" } } } } },
+          { author: { is: { connectionsHigh: { some: { userLowId: viewer.id, status: "accepted" } } } } },
+        ],
+      }
+    : undefined;
   const visibilityWhere: Prisma.PostWhereInput = {
     AND: [{ moderationStatus: "published" }, visiblePostWhere(viewer?.id)],
   };
@@ -255,6 +267,7 @@ export async function listPosts(
   const feedVisibilityWhere: Prisma.PostWhereInput = {
     AND: [
       visibilityWhere,
+      ...(networkAuthorWhere ? [networkAuthorWhere] : []),
       ...(viewer ? [{ author: { is: { mutesReceived: { none: { muterId: viewer.id } } } } }] : []),
       { OR: [{ repostOfId: null }, { repostOf: { is: sourceVisibilityWhere } }] },
       ...(bookmarksOnly && viewer ? [{ bookmarks: { some: { userId: viewer.id } } }] : []),

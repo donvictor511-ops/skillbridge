@@ -265,7 +265,7 @@ visibility both allow public access. Posts can be public, connections-only
 (accepted connections), or private (author only); blocking either direction
 removes access. Post-changing routes require an authenticated, onboarded account.
 
-- `GET /posts?limit=20&cursor=<post-id>` returns `{ data: Post[], nextCursor }`.
+- `GET /posts?limit=20&cursor=<post-id>&scope=all|connections` returns `{ data: Post[], nextCursor }`. `scope` defaults to `all`; `connections` requires login and shows the caller's and accepted connections' posts.
 - `POST /posts` creates a post. Body: `content` (1-3000), optional `visibility`
   (`public`, `connections`, or `private`), `commentsEnabled` (defaults to `true`),
   and optional `imageUrl` or `videoUrl` (HTTPS URL, at most one). `PATCH

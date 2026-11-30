@@ -40,9 +40,10 @@ export async function getPosts(
   cursor?: string,
   limit = 20,
   bookmarksOnly = false,
+  scope: "all" | "connections" = "all",
 ): Promise<PostsFeedResponse> {
   const response = await apiClient.get<PostsFeedResponse>(bookmarksOnly ? "/posts/bookmarks" : "/posts", {
-    params: { cursor, limit },
+    params: { cursor, limit, scope },
   });
 
   return response.data;

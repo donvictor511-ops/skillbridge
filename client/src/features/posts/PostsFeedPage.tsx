@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { MessageSquareText } from "lucide-react";
 
@@ -9,12 +9,15 @@ import { ErrorMessage } from "../../components/ui/ErrorMessage";
 import { Spinner } from "../../components/ui/Spinner";
 import { PostCard } from "./PostCard";
 import { PostComposer } from "./PostComposer";
+import { useCurrentUser } from "../auth/authQueries";
 import { usePosts } from "./postsQueries";
 
 export function PostsFeedPage() {
   const lastScrolledHash = useRef<string | null>(null);
+  const [feedScope, setFeedScope] = useState<"all" | "connections">("all");
   const location = useLocation();
-  const postsQuery = usePosts();
+  const currentUserQuery = useCurrentUser();
+  const postsQuery = usePosts(false, feedScope);
   const {
     hasNextPage,
     isFetchingNextPage,
@@ -62,6 +65,12 @@ export function PostsFeedPage() {
           <p className="mt-2 text-sm text-slate-600 sm:text-base">
             Discover ideas, share your progress, and connect with professionals.
           </p>
+          {currentUserQuery.data?.onboardedAt ? (
+            <div role="group" aria-label="Feed filter" className="mt-4 flex flex-wrap gap-2">
+              <button type="button" aria-pressed={feedScope === "all"} onClick={() => setFeedScope("all")} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${feedScope === "all" ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"}`}>All posts</button>
+              <button type="button" aria-pressed={feedScope === "connections"} onClick={() => setFeedScope("connections")} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${feedScope === "connections" ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"}`}>My connections</button>
+            </div>
+          ) : null}
         </header>
 
         <div className="space-y-5">
@@ -92,8 +101,8 @@ export function PostsFeedPage() {
               <Card>
                 <EmptyState
                   icon={MessageSquareText}
-                  title="Your feed is waiting"
-                  description="Be the first to share an update with the SkillBridge community."
+                  title={feedScope === "connections" ? "No connection posts yet" : "Your feed is waiting"}
+                  description={feedScope === "connections" ? "Posts from you and your accepted connections will appear here." : "Be the first to share an update with the SkillBridge community."}
                 />
               </Card>
             )}

@@ -117,6 +117,7 @@ export const updateCommentSchema = z
 export const postFeedQuerySchema = z.object({
   cursor: uuidSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
+  scope: z.enum(["all", "connections"]).default("all"),
 });
 
 export type CreatePostInput = z.infer<typeof createPostSchema>;

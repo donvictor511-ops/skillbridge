@@ -71,10 +71,10 @@ export function usePublishPostDraft() {
   return useMutation({ mutationFn: publishPostDraft, onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: postKeys.drafts() }), queryClient.invalidateQueries({ queryKey: postKeys.feed() })]) });
 }
 
-export function usePosts(bookmarksOnly = false) {
+export function usePosts(bookmarksOnly = false, scope: "all" | "connections" = "all") {
   return useInfiniteQuery({
-    queryKey: [...postKeys.feed(), bookmarksOnly ? "bookmarks" : "all"],
-    queryFn: ({ pageParam }) => getPosts(pageParam, 20, bookmarksOnly),
+    queryKey: [...postKeys.feed(), bookmarksOnly ? "bookmarks" : "all", scope],
+    queryFn: ({ pageParam }) => getPosts(pageParam, 20, bookmarksOnly, scope),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     retry: false,
