@@ -8,6 +8,7 @@ import { Button } from "../../components/ui/Button";
 import { Textarea } from "../../components/ui/Textarea";
 import { useCurrentUser } from "../auth/authQueries";
 import { useGlobalSearch } from "../search/searchQueries";
+import { useTrendingHashtags } from "../discover/discoverQueries";
 import {
   useComments,
   useCreateComment,
@@ -55,6 +56,8 @@ export function CommentSection({ postId }: CommentSectionProps) {
   const [mentionStart, setMentionStart] = useState<number | null>(null);
   const [mentionCursor, setMentionCursor] = useState(0);
   const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
+  const [hashtagQuery, setHashtagQuery] = useState("");
+  const [hashtagStart, setHashtagStart] = useState<number | null>(null);
   const replyComposerRef = useRef<HTMLFormElement>(null);
 
   const [mediaFile, setMediaFile] = useState<File | null>(null);
@@ -66,6 +69,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
   const currentUserQuery = useCurrentUser();
   const commentsQuery = useComments(postId);
   const mentionResults = useGlobalSearch(mentionQuery, Boolean(mentionQuery));
+  const trendingHashtags = useTrendingHashtags(hashtagStart !== null);
 
   const createMutation = useCreateComment();
   const updateMutation = useUpdateComment();
@@ -169,24 +173,34 @@ export function CommentSection({ postId }: CommentSectionProps) {
     const cursor = event.target.selectionStart;
     setContent(next);
     setMentionCursor(cursor);
-    const match = next.slice(0, cursor).match(/(?:^|\s)@([\p{L}\p{N}_]{2,30})$/u);
-    if (match) {
-      setMentionQuery(match[1]);
-      setMentionStart(cursor - match[1].length - 1);
+    const beforeCursor = next.slice(0, cursor);
+    const mentionMatch = beforeCursor.match(/(?:^|\s)@([\p{L}\p{N}_]{2,30})$/u);
+    const hashtagMatch = beforeCursor.match(/(?:^|\s)#([\p{L}\p{N}_]{0,30})$/u);
+    if (mentionMatch) {
+      setMentionQuery(mentionMatch[1]); setMentionStart(cursor - mentionMatch[1].length - 1);
+      setHashtagQuery(""); setHashtagStart(null);
+    } else if (hashtagMatch) {
+      setMentionQuery(""); setMentionStart(null);
+      setHashtagQuery(hashtagMatch[1]); setHashtagStart(cursor - hashtagMatch[1].length - 1);
     } else {
-      setMentionQuery("");
-      setMentionStart(null);
+      setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null);
     }
   }
 
   function insertMention(userId: string, name: string) {
     if (mentionStart === null) return;
     const next = `${content.slice(0, mentionStart)}@${name} ${content.slice(mentionCursor)}`;
-    setContent(next);
-    setMentionQuery("");
-    setMentionStart(null);
+    setContent(next); setMentionQuery(""); setMentionStart(null);
+    setHashtagQuery(""); setHashtagStart(null);
     setMentionCursor(mentionStart + name.length + 2);
     setMentionUserIds((current) => current.includes(userId) ? current : [...current, userId]);
+  }
+
+  function insertHashtag(tag: string) {
+    if (hashtagStart === null) return;
+    const next = `${content.slice(0, hashtagStart)}#${tag} ${content.slice(mentionCursor)}`;
+    setContent(next); setHashtagQuery(""); setHashtagStart(null);
+    setMentionCursor(hashtagStart + tag.length + 2);
   }
 
   async function handleCreateComment() {
@@ -235,6 +249,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
 
       setContent("");
       setMentionUserIds([]);
+      setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null);
       setReplyTarget(null);
       removeMedia();
     } catch {
@@ -308,7 +323,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
         onSubmit={(event) => { event.preventDefault(); void handleCreateComment(); }}
         className={`space-y-2 rounded-xl ${replyTarget ? "mt-3 border border-blue-100 bg-white p-3" : "border border-slate-200 bg-white p-3"}`}
       >
-        {replyTarget ? <div className="flex items-center justify-between gap-2 text-xs text-blue-800"><span>Replying to <strong>{replyTarget.author.displayName}</strong></span><button type="button" onClick={() => { setReplyTarget(null); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); removeMedia(); }} className="shrink-0 font-semibold hover:underline">Cancel</button></div> : null}
+        {replyTarget ? <div className="flex items-center justify-between gap-2 text-xs text-blue-800"><span>Replying to <strong>{replyTarget.author.displayName}</strong></span><button type="button" onClick={() => { setReplyTarget(null); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null); removeMedia(); }} className="shrink-0 font-semibold hover:underline">Cancel</button></div> : null}
         <Textarea
           label={replyTarget ? "Write a reply" : "Write a comment"}
           value={content}
@@ -324,6 +339,11 @@ export function CommentSection({ postId }: CommentSectionProps) {
           {mentionResults.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Searching people…</p> : null}
           {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.id, person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}
           {mentionResults.isSuccess && mentionResults.data.groups.people.length === 0 ? <p className="px-3 py-2 text-sm text-slate-500">No matching people found.</p> : null}
+        </div> : null}
+        {hashtagStart !== null ? <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-md" role="listbox" aria-label="Hashtag suggestions">
+          {trendingHashtags.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Finding popular hashtags…</p> : null}
+          {trendingHashtags.data?.filter(({ tag }) => !hashtagQuery || tag.toLowerCase().startsWith(hashtagQuery.toLowerCase())).map(({ tag, postCount }) => <button key={tag} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertHashtag(tag)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-slate-50"><span className="font-semibold text-blue-700">#{tag}</span><span className="text-xs text-slate-500">{postCount} {postCount === 1 ? "post" : "posts"}</span></button>)}
+          {trendingHashtags.isSuccess && !trendingHashtags.data.some(({ tag }) => !hashtagQuery || tag.toLowerCase().startsWith(hashtagQuery.toLowerCase())) ? <p className="px-3 py-2 text-sm text-slate-500">No matching trending tag. Keep typing to use your hashtag.</p> : null}
         </div> : null}
         {mediaPreviewUrl && mediaType ? <div className="relative overflow-hidden rounded-xl border border-slate-200">
           {mediaType === "image" ? <img src={mediaPreviewUrl} alt="Selected comment attachment preview" className="max-h-72 w-full object-contain" /> : <video src={mediaPreviewUrl} controls preload="metadata" playsInline className="max-h-72 w-full bg-black" />}
@@ -375,7 +395,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
             </div>
             <div className="flex items-center gap-4 px-2 pt-1">
               <button type="button" onClick={() => likeMutation.mutate({ commentId: comment.id, liked: !comment.isLikedByViewer })} disabled={!currentUserQuery.data?.onboardedAt || likeMutation.isPending} aria-pressed={comment.isLikedByViewer} className={`text-xs font-semibold hover:underline disabled:opacity-50 ${comment.isLikedByViewer ? "text-blue-700" : "text-slate-500"}`}>{comment.isLikedByViewer ? "Liked" : "Like"}{comment.likesCount > 0 ? ` · ${comment.likesCount}` : ""}</button>
-              {currentUserQuery.data?.onboardedAt ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
+              {currentUserQuery.data?.onboardedAt ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
               {likeMutation.isError ? <span role="alert" className="text-xs text-red-600">Could not update reaction.</span> : null}
               {deleteMutation.isError ? <span role="alert" className="text-xs text-red-600">Unable to delete this comment. Please try again.</span> : null}
             </div>

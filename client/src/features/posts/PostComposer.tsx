@@ -8,6 +8,7 @@ import { Avatar } from "../../components/ui/Avatar";
 import { Textarea } from "../../components/ui/Textarea";
 import { useMyProfile } from "../profiles/profileQueries";
 import { useGlobalSearch } from "../search/searchQueries";
+import { useTrendingHashtags } from "../discover/discoverQueries";
 import { useCreatePost, useCreatePostDraft, useDeletePostDraft, usePostDrafts, usePublishPostDraft, useUpdatePostDraft } from "./postsQueries";
 import { uploadPostMedia } from "./postsService";
 import type { PostVisibility } from "./posts.types";
@@ -40,6 +41,8 @@ export function PostComposer() {
   const [mentionStart, setMentionStart] = useState<number | null>(null);
   const [mentionCursor, setMentionCursor] = useState(0);
   const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
+  const [hashtagQuery, setHashtagQuery] = useState("");
+  const [hashtagStart, setHashtagStart] = useState<number | null>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
 
   const profileQuery = useMyProfile();
@@ -52,6 +55,7 @@ export function PostComposer() {
 
   const profile = profileQuery.data;
   const mentionResults = useGlobalSearch(mentionQuery, Boolean(mentionQuery));
+  const trendingHashtags = useTrendingHashtags(hashtagStart !== null);
   const trimmedContent = content.trim();
   const remainingCharacters = MAX_POST_LENGTH - content.length;
   const isBusy = createPostMutation.isPending || createDraftMutation.isPending || updateDraftMutation.isPending || deleteDraftMutation.isPending || publishDraftMutation.isPending || isUploadingMedia;
@@ -61,17 +65,34 @@ export function PostComposer() {
     const cursor = event.target.selectionStart;
     setMentionCursor(cursor);
     setContent(next);
-    const match = next.slice(0, cursor).match(/(?:^|\s)@([\p{L}\p{N}_]{2,30})$/u);
-    if (match) { setMentionQuery(match[1]); setMentionStart(cursor - match[1].length - 1); }
-    else { setMentionQuery(""); setMentionStart(null); }
+    const beforeCursor = next.slice(0, cursor);
+    const mentionMatch = beforeCursor.match(/(?:^|\s)@([\p{L}\p{N}_]{2,30})$/u);
+    const hashtagMatch = beforeCursor.match(/(?:^|\s)#([\p{L}\p{N}_]{0,30})$/u);
+    if (mentionMatch) {
+      setMentionQuery(mentionMatch[1]); setMentionStart(cursor - mentionMatch[1].length - 1);
+      setHashtagQuery(""); setHashtagStart(null);
+    } else if (hashtagMatch) {
+      setMentionQuery(""); setMentionStart(null);
+      setHashtagQuery(hashtagMatch[1]); setHashtagStart(cursor - hashtagMatch[1].length - 1);
+    } else {
+      setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null);
+    }
   }
 
   function insertMention(userId: string, name: string) {
     if (mentionStart === null) return;
     const next = `${content.slice(0, mentionStart)}@${name} ${content.slice(mentionCursor)}`;
     setContent(next); setMentionQuery(""); setMentionStart(null);
+    setHashtagQuery(""); setHashtagStart(null);
     setMentionCursor(mentionStart + name.length + 2);
     setMentionUserIds((current) => current.includes(userId) ? current : [...current, userId]);
+  }
+
+  function insertHashtag(tag: string) {
+    if (hashtagStart === null) return;
+    const next = `${content.slice(0, hashtagStart)}#${tag} ${content.slice(mentionCursor)}`;
+    setContent(next); setHashtagQuery(""); setHashtagStart(null);
+    setMentionCursor(hashtagStart + tag.length + 2);
   }
 
   useEffect(() => {
@@ -194,6 +215,7 @@ export function PostComposer() {
   function clearComposer() {
     setContent("");
     setMentionUserIds([]);
+    setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null);
     setVisibility("public");
     setActiveDraftId(null);
     removeMedia();
@@ -245,6 +267,7 @@ export function PostComposer() {
     if (!confirmDiscardComposerChanges()) return;
     setContent(draft.content);
     setMentionUserIds(draft.mentionUserIds ?? []);
+    setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null);
     setVisibility(draft.visibility);
     setActiveDraftId(draft.id);
     setMediaFile(null);
@@ -375,6 +398,11 @@ export function PostComposer() {
           {mentionResults.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Searching people…</p> : null}
           {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.id, person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}
           {mentionResults.isSuccess && mentionResults.data.groups.people.length === 0 ? <p className="px-3 py-2 text-sm text-slate-500">No matching people found.</p> : null}
+        </div> : null}
+        {hashtagStart !== null ? <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="listbox" aria-label="Hashtag suggestions">
+          {trendingHashtags.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Finding popular hashtags…</p> : null}
+          {trendingHashtags.data?.filter(({ tag }) => !hashtagQuery || tag.toLowerCase().startsWith(hashtagQuery.toLowerCase())).map(({ tag, postCount }) => <button key={tag} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertHashtag(tag)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-slate-50"><span className="font-semibold text-blue-700">#{tag}</span><span className="text-xs text-slate-500">{postCount} {postCount === 1 ? "post" : "posts"}</span></button>)}
+          {trendingHashtags.isSuccess && !trendingHashtags.data.some(({ tag }) => !hashtagQuery || tag.toLowerCase().startsWith(hashtagQuery.toLowerCase())) ? <p className="px-3 py-2 text-sm text-slate-500">No matching trending tag. Keep typing to use your hashtag.</p> : null}
         </div> : null}
 
         <label className="mt-3 flex w-fit flex-col gap-1 text-sm font-medium text-slate-700">
