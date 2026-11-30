@@ -38,6 +38,7 @@ export interface PostDraft {
   imageUrl: string | null;
   imageUrls: string[];
   videoUrl: string | null;
+  mentionUserIds: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -48,6 +49,7 @@ export interface PostDraftInput {
   imageUrl?: string | null;
   imageUrls?: string[];
   videoUrl?: string | null;
+  mentionUserIds: string[];
 }
 
 export interface PostComment {
@@ -81,6 +83,7 @@ export interface CreatePostInput {
   imageUrl?: string | null;
   imageUrls?: string[];
   videoUrl?: string | null;
+  mentionUserIds: string[];
 }
 
 export interface UpdatePostInput {

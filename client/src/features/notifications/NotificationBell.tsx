@@ -76,6 +76,7 @@ function NotificationItem({
             notification.type === "post_like" ||
             notification.type === "post_comment" ||
             notification.type === "post_shared" ||
+            notification.type === "post_mention" ||
             notification.type === "community_post" ||
             notification.type === "community_invite" ||
             notification.type === "job_application" ||
@@ -280,6 +281,7 @@ export function NotificationBell(): ReactElement {
       notification.type === "post_like" ||
       notification.type === "post_comment" ||
       notification.type === "post_shared"
+      || notification.type === "post_mention"
     ) {
       navigate({
         pathname: paths.posts,

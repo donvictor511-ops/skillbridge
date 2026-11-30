@@ -24,6 +24,7 @@ const pushCategory = {
   post_like: "postLikes",
   post_comment: "comments",
   post_shared: "comments",
+  post_mention: "mentions",
   message: "messages",
   connection_request: "connections",
   connection_accepted: "connections",
@@ -58,7 +59,7 @@ function notificationLink(type: NotificationType, resourceId: string | null): st
   if (type === "account_appeal") return "/admin?section=appeals";
   if (type === "content_moderation_case") return "/admin?section=auto_review";
   if (type === "connection_request" || type === "connection_accepted") return "/connections";
-  if ((type === "post_like" || type === "post_comment" || type === "post_shared") && resourceId) return `/posts#post-${encodeURIComponent(resourceId)}`;
+  if ((type === "post_like" || type === "post_comment" || type === "post_shared" || type === "post_mention") && resourceId) return `/posts#post-${encodeURIComponent(resourceId)}`;
   return "/posts";
 }
 

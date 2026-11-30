@@ -64,6 +64,30 @@ function postNotFound(): AppError {
   return new AppError(404, "POST_NOT_FOUND", "Post not found.");
 }
 
+async function notifyPostMentions(
+  tx: Prisma.TransactionClient,
+  input: { authorId: string; postId: string; content: string; mentionUserIds: string[] },
+): Promise<void> {
+  const mentionIds = [...new Set(input.mentionUserIds)].filter((userId) => userId !== input.authorId);
+  if (!mentionIds.length) return;
+  const users = await tx.user.findMany({
+    where: { id: { in: mentionIds }, onboardedAt: { not: null } },
+    select: { id: true, profile: { select: { displayName: true } } },
+  });
+  for (const user of users) {
+    const displayName = user.profile?.displayName.trim();
+    if (!displayName || !input.content.toLowerCase().includes(`@${displayName}`.toLowerCase())) continue;
+    const canViewPost = await tx.post.findFirst({
+      where: { id: input.postId, moderationStatus: "published", AND: [visiblePostWhere(user.id)] },
+      select: { id: true },
+    });
+    if (!canViewPost) continue;
+    await tx.notification.create({
+      data: { recipientId: user.id, actorId: input.authorId, type: "post_mention", message: "mentioned you in a post.", resourceId: input.postId },
+    });
+  }
+}
+
 async function findAccessiblePost(
   postId: string,
   viewer: Pick<AuthUser, "id">,
@@ -338,6 +362,9 @@ export async function createPost(authorId: string, input: CreatePostInput) {
       },
       select: postSelect,
     });
+    if (assessment.status === "published") {
+      await notifyPostMentions(tx, { authorId, postId: created.id, content: input.content, mentionUserIds: input.mentionUserIds });
+    }
     await saveModerationCase(tx, { contentType: "post", contentId: created.id, authorId, content: input.content }, assessment);
     return created;
   });
@@ -352,6 +379,7 @@ const postDraftSelect = {
   imageUrl: true,
   imageUrls: true,
   videoUrl: true,
+  mentionUserIds: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.PostDraftSelect;
@@ -406,6 +434,9 @@ export async function publishPostDraft(userId: string, draftId: string) {
       },
       select: postSelect,
     });
+    if (assessment.status === "published") {
+      await notifyPostMentions(tx, { authorId: userId, postId: created.id, content: draft.content, mentionUserIds: draft.mentionUserIds });
+    }
     await saveModerationCase(tx, { contentType: "post", contentId: created.id, authorId: userId, content: draft.content }, assessment);
     return created;
   });

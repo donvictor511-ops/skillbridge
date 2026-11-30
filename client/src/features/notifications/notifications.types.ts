@@ -5,6 +5,7 @@ export type NotificationType =
   | "post_like"
   | "post_comment"
   | "post_shared"
+  | "post_mention"
   | "message"
   | "community_post"
   | "community_invite"

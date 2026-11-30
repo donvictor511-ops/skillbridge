@@ -39,6 +39,7 @@ export function PostComposer() {
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionStart, setMentionStart] = useState<number | null>(null);
   const [mentionCursor, setMentionCursor] = useState(0);
+  const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
   const mediaInputRef = useRef<HTMLInputElement>(null);
 
   const profileQuery = useMyProfile();
@@ -65,11 +66,12 @@ export function PostComposer() {
     else { setMentionQuery(""); setMentionStart(null); }
   }
 
-  function insertMention(name: string) {
+  function insertMention(userId: string, name: string) {
     if (mentionStart === null) return;
     const next = `${content.slice(0, mentionStart)}@${name} ${content.slice(mentionCursor)}`;
     setContent(next); setMentionQuery(""); setMentionStart(null);
     setMentionCursor(mentionStart + name.length + 2);
+    setMentionUserIds((current) => current.includes(userId) ? current : [...current, userId]);
   }
 
   useEffect(() => {
@@ -191,6 +193,7 @@ export function PostComposer() {
 
   function clearComposer() {
     setContent("");
+    setMentionUserIds([]);
     setVisibility("public");
     setActiveDraftId(null);
     removeMedia();
@@ -201,7 +204,7 @@ export function PostComposer() {
     setSubmitError(null);
     try {
       const media = await resolveMediaUrls();
-      const input = { content: trimmedContent, visibility, ...media };
+      const input = { content: trimmedContent, visibility, mentionUserIds, ...media };
       const savedDraft = activeDraftId
         ? await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input })
         : await createDraftMutation.mutateAsync(input);
@@ -232,6 +235,8 @@ export function PostComposer() {
     const hasChanges = Boolean(mediaFile)
       || trimmedContent !== savedDraft.content
       || visibility !== savedDraft.visibility
+      || mentionUserIds.some((id) => !savedDraft.mentionUserIds.includes(id))
+      || savedDraft.mentionUserIds.some((id) => !mentionUserIds.includes(id))
       || mediaUrl !== savedMediaUrl;
     return !hasChanges || window.confirm("Discard your unsaved draft changes?");
   }
@@ -239,6 +244,7 @@ export function PostComposer() {
   function loadDraft(draft: NonNullable<typeof draftsQuery.data>[number]) {
     if (!confirmDiscardComposerChanges()) return;
     setContent(draft.content);
+    setMentionUserIds(draft.mentionUserIds ?? []);
     setVisibility(draft.visibility);
     setActiveDraftId(draft.id);
     setMediaFile(null);
@@ -275,10 +281,10 @@ export function PostComposer() {
     try {
       const media = await resolveMediaUrls();
       if (activeDraftId) {
-        await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input: { content: trimmedContent, visibility, ...media } });
+        await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input: { content: trimmedContent, visibility, mentionUserIds, ...media } });
         await publishDraftMutation.mutateAsync(activeDraftId);
       } else {
-        await createPostMutation.mutateAsync({ content: trimmedContent, visibility, ...media });
+        await createPostMutation.mutateAsync({ content: trimmedContent, visibility, mentionUserIds, ...media });
       }
 
       clearComposer();
@@ -367,7 +373,7 @@ export function PostComposer() {
         />
         {mentionQuery && mentionStart !== null ? <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="listbox" aria-label="Mention suggestions">
           {mentionResults.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Searching people…</p> : null}
-          {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}
+          {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.id, person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}
           {mentionResults.isSuccess && mentionResults.data.groups.people.length === 0 ? <p className="px-3 py-2 text-sm text-slate-500">No matching people found.</p> : null}
         </div> : null}
 

@@ -10,6 +10,7 @@ export type NotificationKind =
   | "post_like"
   | "post_comment"
   | "post_shared"
+  | "post_mention"
   | "message"
   | "community_post"
   | "community_invite"
@@ -28,6 +29,7 @@ export type NotificationKind =
 const notificationTypesByPreference = {
   postLikes: ["post_like"],
   comments: ["post_comment", "post_shared"],
+  mentions: ["post_mention"],
   messages: ["message"],
   connections: ["connection_request", "connection_accepted"],
   groups: ["community_post", "community_invite"],

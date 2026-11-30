@@ -10,6 +10,7 @@ const mediaUrlSchema = z
   .nullable()
   .optional();
 const imageUrlsSchema = z.array(z.string().url().max(2048).refine((url) => url.startsWith("https://"), "Media URLs must use HTTPS.")).max(10).optional();
+const mentionUserIdsSchema = z.array(uuidSchema).max(20).default([]).transform((ids) => [...new Set(ids)]);
 
 export const postParamsSchema = z.object({
   postId: uuidSchema,
@@ -19,6 +20,7 @@ export const postDraftParamsSchema = z.object({ draftId: uuidSchema });
 
 export const postDraftPayloadSchema = z.object({
   content: z.string().trim().max(3000).default(""),
+  mentionUserIds: mentionUserIdsSchema,
   visibility: z.enum(["public", "connections", "private"]).default("public"),
   imageUrl: mediaUrlSchema,
   imageUrls: imageUrlsSchema,
@@ -38,6 +40,7 @@ export const commentParamsSchema = z.object({
 
 export const createPostSchema = z.object({
   content: z.string().trim().max(3000).default(""),
+  mentionUserIds: mentionUserIdsSchema,
   visibility: z.enum(["public", "connections", "private"]).default("public"),
   imageUrl: mediaUrlSchema,
   imageUrls: imageUrlsSchema,
