@@ -153,6 +153,7 @@ export function PostCard({ post }: PostCardProps) {
       } else {
         await likeMutation.mutateAsync(post.id);
       }
+      setShowReactionPicker(false);
     } catch {
       // The mutation error is displayed below.
     }
@@ -462,7 +463,7 @@ export function PostCard({ post }: PostCardProps) {
         </div>
 
         <div data-post-actions className="mt-3 grid grid-cols-4 items-center gap-1 border-t border-slate-100 pt-2 sm:flex sm:gap-3 sm:pt-3">
-          <div className="relative min-w-0 flex-1" onMouseEnter={() => { keepReactionPickerOpen(); setShowReactionPicker(true); }} onMouseLeave={scheduleReactionClose} onTouchStart={beginReactionHold} onTouchEnd={endReactionHold} onTouchCancel={endReactionHold} onContextMenu={(event) => event.preventDefault()}>
+          <div className="relative min-w-0 flex-1" onPointerEnter={(event) => { if (event.pointerType === "mouse") { keepReactionPickerOpen(); setShowReactionPicker(true); } }} onPointerLeave={(event) => { if (event.pointerType === "mouse") scheduleReactionClose(); }} onContextMenu={(event) => event.preventDefault()}>
             <button type="button" onPointerDown={(event) => { if (event.pointerType !== "mouse") beginReactionHold(); }} onPointerUp={endReactionHold} onPointerLeave={endReactionHold} onClick={() => { if (reactionHoldTriggered.current) { reactionHoldTriggered.current = false; return; } void handleLike(); }} disabled={isLikePending} aria-pressed={Boolean(post.viewerReaction)} aria-label={post.viewerReaction ? `Reacted ${post.viewerReaction}; tap to remove` : "Like post; hover or press and hold for reactions"} className={`flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-xs font-semibold transition disabled:opacity-50 sm:gap-2 sm:px-3 sm:text-sm ${post.viewerReaction ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100"}`}>
               {post.viewerReaction ? <span aria-hidden="true" className="text-base leading-none">{reactionOptions.find(({ key }) => key === post.viewerReaction)?.emoji}</span> : <ThumbsUp className="h-4 w-4" aria-hidden="true" />}<span>{post.viewerReaction ? reactionOptions.find(({ key }) => key === post.viewerReaction)?.label : "Like"}</span>
             </button>

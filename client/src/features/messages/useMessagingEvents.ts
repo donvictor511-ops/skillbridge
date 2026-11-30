@@ -99,11 +99,12 @@ export function useMessagingEvents(enabled: boolean) {
     const handlePageShow = () => connect();
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        if (sessionId) void postHeartbeat(sessionId, true, true);
+        const endingSessionId = sessionId;
         stopHeartbeat();
         source?.close();
         source = null;
         sessionId = null;
+        if (endingSessionId) void postHeartbeat(endingSessionId, true, true);
         return;
       }
       if (document.visibilityState === "visible") connect();
