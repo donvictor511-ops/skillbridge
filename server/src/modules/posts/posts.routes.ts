@@ -28,6 +28,7 @@ import {
   updatePostDraft,
   deletePostDraft,
   publishPostDraft,
+  setPostPinned,
 } from "./posts.controller";
 import { uploadSinglePostMedia } from "../../middleware/uploadPostMedia";
 import { uploadPostMediaController } from "./posts.media.controller";
@@ -58,6 +59,7 @@ postsRouter.post("/media", requireWriteAccess, uploadSinglePostMedia, uploadPost
 // Create, edit, and delete posts.
 postsRouter.post("/", requireWriteAccess, createPost);
 postsRouter.patch("/:postId", requireWriteAccess, updatePost);
+postsRouter.patch("/:postId/pin", requireWriteAccess, setPostPinned);
 postsRouter.delete("/:postId", requireWriteAccess, deletePost);
 postsRouter.post("/:postId/reports", reportPost);
 

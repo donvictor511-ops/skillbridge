@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Share2, Link2, Check, Repeat2, MessageCircle, MoreHorizontal, Bookmark } from "lucide-react";
+import { Share2, Link2, Check, Repeat2, MessageCircle, MoreHorizontal, Bookmark, ThumbsUp } from "lucide-react";
 
 import { paths, profilePath } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
@@ -23,6 +23,7 @@ import {
 import { CommentSection } from "./CommentSection";
 import { ContentReportButton } from "./ContentReportButton";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
+import { apiClient } from "../../services/apiClient";
 import { uploadPostMedia } from "./postsService";
 
 import type { Post, PostReaction, PostVisibility } from "./posts.types";
@@ -60,9 +61,11 @@ export function PostCard({ post }: PostCardProps) {
   const [editImageFiles, setEditImageFiles] = useState<File[]>([]);
   const [editImagePreviews, setEditImagePreviews] = useState<string[]>([]);
   const [editMediaError, setEditMediaError] = useState<string | null>(null);
+  const [isPinned, setIsPinned] = useState(post.isPinned);
   const [showComments, setShowComments] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const reactionHoldTimer = useRef<number | null>(null);
+  const reactionCloseTimer = useRef<number | null>(null);
   const reactionHoldTriggered = useRef(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [showShareOptions, setShowShareOptions] = useState(false);
@@ -180,6 +183,16 @@ export function PostCard({ post }: PostCardProps) {
     reactionHoldTimer.current = null;
   }
 
+  function scheduleReactionClose() {
+    if (reactionCloseTimer.current !== null) window.clearTimeout(reactionCloseTimer.current);
+    reactionCloseTimer.current = window.setTimeout(() => setShowReactionPicker(false), 300);
+  }
+
+  function keepReactionPickerOpen() {
+    if (reactionCloseTimer.current !== null) window.clearTimeout(reactionCloseTimer.current);
+    reactionCloseTimer.current = null;
+  }
+
   async function handleRepost() {
     setRepostError(null);
     try {
@@ -230,6 +243,11 @@ export function PostCard({ post }: PostCardProps) {
     } catch {
       // The mutation error is displayed below.
     }
+  }
+
+  async function togglePin() {
+    try { const response = await apiClient.patch<{ data: { isPinned: boolean } }>(`/posts/${post.id}/pin`, { pinned: !isPinned }); setIsPinned(response.data.data.isPinned); }
+    catch { setEditMediaError("Could not update the pinned post. Please try again."); }
   }
 
   function cancelEditing() {
@@ -315,6 +333,7 @@ export function PostCard({ post }: PostCardProps) {
 
           {isOwner && (
             <div className="flex shrink-0 items-center gap-2">
+              {!post.repostOf ? <button type="button" onClick={() => void togglePin()} className="text-sm font-medium text-slate-600 hover:text-blue-700">{isPinned ? "Unpin" : "Pin to profile"}</button> : null}
               {!isEditing && !post.repostOf && (
                 <button
                   type="button"
@@ -443,11 +462,11 @@ export function PostCard({ post }: PostCardProps) {
         </div>
 
         <div data-post-actions className="mt-3 grid grid-cols-4 items-center gap-1 border-t border-slate-100 pt-2 sm:flex sm:gap-3 sm:pt-3">
-          <div className="relative min-w-0 flex-1" onMouseEnter={() => setShowReactionPicker(true)} onMouseLeave={() => setShowReactionPicker(false)} onTouchStart={beginReactionHold} onTouchEnd={endReactionHold} onTouchCancel={endReactionHold} onContextMenu={(event) => event.preventDefault()}>
+          <div className="relative min-w-0 flex-1" onMouseEnter={() => { keepReactionPickerOpen(); setShowReactionPicker(true); }} onMouseLeave={scheduleReactionClose} onTouchStart={beginReactionHold} onTouchEnd={endReactionHold} onTouchCancel={endReactionHold} onContextMenu={(event) => event.preventDefault()}>
             <button type="button" onPointerDown={(event) => { if (event.pointerType !== "mouse") beginReactionHold(); }} onPointerUp={endReactionHold} onPointerLeave={endReactionHold} onClick={() => { if (reactionHoldTriggered.current) { reactionHoldTriggered.current = false; return; } void handleLike(); }} disabled={isLikePending} aria-pressed={Boolean(post.viewerReaction)} aria-label={post.viewerReaction ? `Reacted ${post.viewerReaction}; tap to remove` : "Like post; hover or press and hold for reactions"} className={`flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-xs font-semibold transition disabled:opacity-50 sm:gap-2 sm:px-3 sm:text-sm ${post.viewerReaction ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100"}`}>
-              <span aria-hidden="true">{reactionOptions.find(({ key }) => key === post.viewerReaction)?.emoji ?? "👍"}</span>{post.viewerReaction ? reactionOptions.find(({ key }) => key === post.viewerReaction)?.label : "Like"}
+              {post.viewerReaction ? <span aria-hidden="true" className="text-base leading-none">{reactionOptions.find(({ key }) => key === post.viewerReaction)?.emoji}</span> : <ThumbsUp className="h-4 w-4" aria-hidden="true" />}<span>{post.viewerReaction ? reactionOptions.find(({ key }) => key === post.viewerReaction)?.label : "Like"}</span>
             </button>
-            {showReactionPicker ? <div role="group" aria-label="Post reactions" className="absolute bottom-full left-0 z-30 mb-2 flex gap-1 rounded-full border border-line bg-surface p-2 shadow-card">{reactionOptions.map(({ key, emoji, label }) => <button key={key} type="button" title={label} aria-label={label} onClick={() => void handleReaction(key)} disabled={isLikePending} className={`grid h-10 w-10 place-items-center rounded-full text-xl transition hover:-translate-y-1 hover:bg-brand/10 disabled:opacity-50 ${post.viewerReaction === key ? "bg-brand/10" : ""}`}>{emoji}</button>)}</div> : null}
+            {showReactionPicker ? <div role="group" aria-label="Post reactions" onMouseEnter={keepReactionPickerOpen} onMouseLeave={scheduleReactionClose} className="absolute bottom-full left-0 z-30 mb-2 flex gap-1 rounded-full border border-line bg-surface p-2 shadow-card">{reactionOptions.map(({ key, emoji, label }) => <button key={key} type="button" title={label} aria-label={label} onClick={() => void handleReaction(key)} disabled={isLikePending} className={`grid h-10 w-10 place-items-center rounded-full text-xl transition hover:-translate-y-1 hover:bg-brand/10 disabled:opacity-50 ${post.viewerReaction === key ? "bg-brand/10" : ""}`}>{emoji}</button>)}</div> : null}
           </div>
 
           <button

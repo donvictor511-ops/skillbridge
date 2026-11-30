@@ -13,6 +13,7 @@ export interface Post {
   id: string;
   content: string;
   visibility: PostVisibility;
+  isPinned: boolean;
   imageUrl: string | null;
   imageUrls: string[];
   videoUrl: string | null;

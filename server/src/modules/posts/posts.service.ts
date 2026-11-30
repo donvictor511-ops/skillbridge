@@ -31,6 +31,7 @@ const postSelect = {
   id: true,
   content: true,
   visibility: true,
+  pinnedAt: true,
   moderationStatus: true,
   imageUrl: true,
   imageUrls: true,
@@ -143,6 +144,7 @@ function formatPost(
     isRepostedByViewer,
     isBookmarkedByViewer,
     visibility: post.visibility,
+    isPinned: Boolean(post.pinnedAt),
   };
 }
 
@@ -492,6 +494,12 @@ export async function updatePost(
   }
 
   return formatPost(post);
+}
+
+export async function setPostPinned(authorId: string, postId: string, pinned: boolean) {
+  const result = await prisma.post.updateMany({ where: { id: postId, authorId, repostOfId: null }, data: { pinnedAt: pinned ? new Date() : null } });
+  if (result.count !== 1) throw postNotFound();
+  return { isPinned: pinned };
 }
 
 export async function deletePost(

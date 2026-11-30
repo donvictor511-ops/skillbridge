@@ -822,6 +822,7 @@ model Post {
   content    String   @db.VarChar(3000)
   visibility PostVisibility @default(public)
   moderationStatus ContentReviewStatus @default(published) @map("moderation_status")
+  pinnedAt DateTime? @map("pinned_at")
   imageUrl   String?  @map("image_url") @db.VarChar(2048)
   imageUrls  String[] @default([]) @map("image_urls")
   videoUrl   String?  @map("video_url") @db.VarChar(2048)

@@ -40,6 +40,7 @@ import {
   updatePostDraft as updatePostDraftService,
   deletePostDraft as deletePostDraftService,
   publishPostDraft as publishPostDraftService,
+  setPostPinned as setPostPinnedService,
 } from "./posts.service";
 import type { AuthUser } from "../auth/auth.types";
 
@@ -156,6 +157,13 @@ export async function deletePost(req: Request, res: Response): Promise<void> {
   await deletePostService(user.id, postId);
 
   res.status(204).send();
+}
+
+export async function setPostPinned(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const { postId } = postParamsSchema.parse(req.params);
+  const pinned = z.object({ pinned: z.boolean() }).parse(req.body).pinned;
+  res.status(200).json({ data: await setPostPinnedService(user.id, postId, pinned) });
 }
 
 export async function likePost(req: Request, res: Response): Promise<void> {
