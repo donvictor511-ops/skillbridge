@@ -9,6 +9,7 @@ import { Textarea } from "../../components/ui/Textarea";
 import { useCurrentUser } from "../auth/authQueries";
 import { useGlobalSearch } from "../search/searchQueries";
 import { useTrendingHashtags } from "../discover/discoverQueries";
+import { useConnections } from "../connections/connectionsQueries";
 import {
   useComments,
   useCreateComment,
@@ -69,6 +70,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
   const currentUserQuery = useCurrentUser();
   const commentsQuery = useComments(postId);
   const mentionResults = useGlobalSearch(mentionQuery, Boolean(mentionQuery));
+  const connectionsQuery = useConnections("accepted", Boolean(mentionQuery));
   const trendingHashtags = useTrendingHashtags(hashtagStart !== null);
 
   const createMutation = useCreateComment();
@@ -78,6 +80,10 @@ export function CommentSection({ postId }: CommentSectionProps) {
 
   const comments = commentsQuery.data ?? [];
   const isBusy = createMutation.isPending || isUploadingMedia;
+  const mentionAllQueryTerms = ["all", "everyone", "connections", "friends"];
+  const canMentionAllConnections = mentionAllQueryTerms.some((term) =>
+    term.startsWith(mentionQuery.toLowerCase()),
+  );
   const commentsByParent = new Map<string | null, PostComment[]>();
   for (const comment of comments) {
     const siblings = commentsByParent.get(comment.parentCommentId) ?? [];
@@ -196,6 +202,17 @@ export function CommentSection({ postId }: CommentSectionProps) {
     setMentionUserIds((current) => current.includes(userId) ? current : [...current, userId]);
   }
 
+  function insertAllConnectionsMention() {
+    if (mentionStart === null) return;
+    const next = `${content.slice(0, mentionStart)}@all ${content.slice(mentionCursor)}`;
+    setContent(next);
+    setMentionQuery("");
+    setMentionStart(null);
+    setHashtagQuery("");
+    setHashtagStart(null);
+    setMentionCursor(mentionStart + 5);
+  }
+
   function insertHashtag(tag: string) {
     if (hashtagStart === null) return;
     const next = `${content.slice(0, hashtagStart)}#${tag} ${content.slice(mentionCursor)}`;
@@ -241,6 +258,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
         input: {
           content: trimmedContent,
           mentionUserIds,
+          mentionAllConnections: /(?:^|\s)@all(?:\s|$)/i.test(trimmedContent),
           ...(replyTarget ? { parentCommentId: replyTarget.id } : {}),
           imageUrl,
           videoUrl,
@@ -337,8 +355,9 @@ export function CommentSection({ postId }: CommentSectionProps) {
         />
         {mentionQuery && mentionStart !== null ? <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-md" role="listbox" aria-label="Mention suggestions">
           {mentionResults.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Searching people…</p> : null}
+          {canMentionAllConnections ? <button type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={insertAllConnectionsMention} disabled={connectionsQuery.isPending || connectionsQuery.isError || (connectionsQuery.isSuccess && connectionsQuery.data.length === 0)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-lg">👥</span><span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Mention all connections</span><span className="block text-xs text-slate-500">{connectionsQuery.isPending ? "Loading your connections…" : connectionsQuery.isError ? "Could not load your connections" : connectionsQuery.data.length ? `${connectionsQuery.data.length} accepted connections; only people who can view this post are notified` : "You have no accepted connections yet"}</span></span></button> : null}
           {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.id, person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}
-          {mentionResults.isSuccess && mentionResults.data.groups.people.length === 0 ? <p className="px-3 py-2 text-sm text-slate-500">No matching people found.</p> : null}
+          {mentionResults.isSuccess && mentionResults.data.groups.people.length === 0 && !canMentionAllConnections ? <p className="px-3 py-2 text-sm text-slate-500">No matching people found.</p> : null}
         </div> : null}
         {hashtagStart !== null ? <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-md" role="listbox" aria-label="Hashtag suggestions">
           {trendingHashtags.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Finding popular hashtags…</p> : null}

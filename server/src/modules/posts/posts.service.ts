@@ -66,17 +66,39 @@ function postNotFound(): AppError {
 
 async function notifyPostMentions(
   tx: Prisma.TransactionClient,
-  input: { authorId: string; postId: string; content: string; mentionUserIds: string[]; message?: string },
+  input: { authorId: string; postId: string; content: string; mentionUserIds: string[]; mentionAllConnections?: boolean; message?: string },
 ): Promise<void> {
-  const mentionIds = [...new Set(input.mentionUserIds)].filter((userId) => userId !== input.authorId);
+  const mentionedUserIds = new Set(input.mentionUserIds);
+  if (input.mentionAllConnections) {
+    const acceptedConnections = await tx.connection.findMany({
+      where: {
+        status: "accepted",
+        OR: [{ userLowId: input.authorId }, { userHighId: input.authorId }],
+      },
+      select: { userLowId: true, userHighId: true },
+    });
+    for (const connection of acceptedConnections) {
+      mentionedUserIds.add(
+        connection.userLowId === input.authorId ? connection.userHighId : connection.userLowId,
+      );
+    }
+  }
+  const mentionIds = [...mentionedUserIds].filter((userId) => userId !== input.authorId);
   if (!mentionIds.length) return;
   const users = await tx.user.findMany({
-    where: { id: { in: mentionIds }, onboardedAt: { not: null } },
+    where: {
+      id: { in: mentionIds },
+      onboardedAt: { not: null },
+      ...(input.mentionAllConnections ? {
+        blocksMade: { none: { blockedId: input.authorId } },
+        blocksReceived: { none: { blockerId: input.authorId } },
+      } : {}),
+    },
     select: { id: true, profile: { select: { displayName: true } } },
   });
   for (const user of users) {
     const displayName = user.profile?.displayName.trim();
-    if (!displayName || !input.content.toLowerCase().includes(`@${displayName}`.toLowerCase())) continue;
+    if (!displayName || (!input.mentionAllConnections && !input.content.toLowerCase().includes(`@${displayName}`.toLowerCase()))) continue;
     const canViewPost = await tx.post.findFirst({
       where: { id: input.postId, moderationStatus: "published", AND: [visiblePostWhere(user.id)] },
       select: { id: true },
@@ -772,7 +794,7 @@ export async function createComment(
     await saveModerationCase(tx, { contentType: "comment", contentId: createdComment.id, authorId, content: input.content }, assessment);
 
     if (assessment.status === "published") {
-      await notifyPostMentions(tx, { authorId, postId, content: input.content, mentionUserIds: input.mentionUserIds, message: "mentioned you in a comment." });
+      await notifyPostMentions(tx, { authorId, postId, content: input.content, mentionUserIds: input.mentionUserIds, mentionAllConnections: input.mentionAllConnections, message: "mentioned you in a comment." });
       const notificationTargets = new Map<string, string>();
       if (parentComment && parentComment.authorId !== authorId) notificationTargets.set(parentComment.authorId, "replied to your comment.");
       if (!parentComment && post.authorId !== authorId) notificationTargets.set(post.authorId, "commented on your post.");

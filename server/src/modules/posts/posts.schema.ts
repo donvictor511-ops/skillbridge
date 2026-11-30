@@ -77,11 +77,14 @@ export const updatePostSchema = z
 export const createCommentSchema = z.object({
   content: z.string().trim().min(1).max(2000),
   mentionUserIds: mentionUserIdsSchema,
+  mentionAllConnections: z.boolean().default(false),
   parentCommentId: uuidSchema.optional(),
   imageUrl: mediaUrlSchema,
   videoUrl: mediaUrlSchema,
 }).refine((data) => !(data.imageUrl && data.videoUrl), {
   message: "Attach either an image or a video, not both.",
+}).refine((data) => !data.mentionAllConnections || /(?:^|\s)@all(?:\s|$)/i.test(data.content), {
+  message: "Include @all in the comment to mention all connections.",
 });
 
 export const reactToPostSchema = z.object({ reactionType: z.enum(["like", "love", "celebrate", "support", "insightful"]) });
