@@ -156,7 +156,7 @@ export function useSharePost() {
 
 export function useRepostPost() {
   const queryClient = useQueryClient();
-  return useMutation({ mutationFn: repostPost, onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.feed() }) });
+  return useMutation({ mutationFn: ({ postId, commentary }: { postId: string; commentary?: string }) => repostPost(postId, commentary), onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.feed() }) });
 }
 
 export function useUndoRepost() {

@@ -124,8 +124,8 @@ export async function reactToPost(postId: string, reactionType: PostReaction): P
   await apiClient.patch(`/posts/${postId}/reactions`, { reactionType });
 }
 
-export async function repostPost(postId: string): Promise<void> {
-  await apiClient.post(`/posts/${postId}/reposts`);
+export async function repostPost(postId: string, commentary = ""): Promise<void> {
+  await apiClient.post(`/posts/${postId}/reposts`, { commentary });
 }
 
 export async function undoRepost(postId: string): Promise<void> {

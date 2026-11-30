@@ -12,6 +12,7 @@ import type {
   CreateCommentInput,
   UpdateCommentInput,
   SharePostInput,
+  CreateRepostInput,
   PostDraftPayload,
 } from "./posts.schema";
 
@@ -192,12 +193,12 @@ function formatPost(
   const originalAuthor = source?.author;
   return {
     id: post.id,
-    content: source?.content ?? post.content,
-    mentions: source?.mentions ?? post.mentions,
+    content: post.content,
+    mentions: post.mentions,
     moderationStatus: post.moderationStatus,
-    imageUrl: source?.imageUrl ?? post.imageUrl,
-    imageUrls: source?.imageUrls?.length ? source.imageUrls : post.imageUrls.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : [],
-    videoUrl: source?.videoUrl ?? post.videoUrl,
+    imageUrl: post.imageUrl,
+    imageUrls: post.imageUrls.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : [],
+    videoUrl: post.videoUrl,
     createdAt: post.createdAt.toISOString(),
     updatedAt: post.updatedAt.toISOString(),
     author: {
@@ -209,6 +210,11 @@ function formatPost(
     },
     repostOf: source && originalAuthor ? {
       id: source.id,
+      content: source.content,
+      mentions: source.mentions,
+      imageUrl: source.imageUrl,
+      imageUrls: source.imageUrls.length ? source.imageUrls : source.imageUrl ? [source.imageUrl] : [],
+      videoUrl: source.videoUrl,
       author: {
         userId: originalAuthor.id,
         displayName: originalAuthor.profile?.displayName ?? "Unavailable profile",
@@ -504,7 +510,7 @@ export async function publishPostDraft(userId: string, draftId: string) {
   return formatPost(post);
 }
 
-export async function createRepost(authorId: string, postId: string) {
+export async function createRepost(authorId: string, postId: string, input: CreateRepostInput = { commentary: "" }) {
   const selectedPost = await findAccessiblePost(postId, { id: authorId });
   const originalPostId = selectedPost.repostOfId ?? selectedPost.id;
   const originalPost = await findAccessiblePost(originalPostId, { id: authorId });
@@ -519,10 +525,22 @@ export async function createRepost(authorId: string, postId: string) {
   });
   if (existing) return formatPost(existing, false, true);
 
+  const commentary = input.commentary.trim();
+  const assessment = await assessContent(authorId, commentary, "post");
+
   try {
-    const repost = await prisma.post.create({
-      data: { authorId, repostOfId: originalPostId, content: "" },
-      select: postSelect,
+    const repost = await prisma.$transaction(async (tx) => {
+      const created = await tx.post.create({
+        data: {
+          authorId,
+          repostOfId: originalPostId,
+          content: commentary,
+          moderationStatus: assessment.status,
+        },
+        select: postSelect,
+      });
+      await saveModerationCase(tx, { contentType: "post", contentId: created.id, authorId, content: commentary }, assessment);
+      return created;
     });
     return formatPost(repost, false, true);
   } catch (error) {

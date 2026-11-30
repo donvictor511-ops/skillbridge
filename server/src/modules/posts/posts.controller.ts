@@ -5,6 +5,7 @@ import {
   commentParamsSchema,
   createCommentSchema,
   createPostSchema,
+  createRepostSchema,
   postFeedQuerySchema,
   postParamsSchema,
   postDraftParamsSchema,
@@ -198,7 +199,8 @@ export async function sharePostWithConnection(
 export async function createRepost(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
   const { postId } = postParamsSchema.parse(req.params);
-  const result = await createRepostService(user.id, postId);
+  const input = createRepostSchema.parse(req.body ?? {});
+  const result = await createRepostService(user.id, postId, input);
   res.status(201).json({ data: result });
 }
 

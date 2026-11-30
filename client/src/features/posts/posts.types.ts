@@ -26,7 +26,15 @@ export interface Post {
   createdAt: string;
   updatedAt: string;
   author: PostAuthor;
-  repostOf: { id: string; author: PostAuthor } | null;
+  repostOf: {
+    id: string;
+    content: string;
+    mentions: PostMention[];
+    imageUrl: string | null;
+    imageUrls: string[];
+    videoUrl: string | null;
+    author: PostAuthor;
+  } | null;
   likesCount: number;
   reactionsCount: number;
   reactionCounts: Record<PostReaction, number>;

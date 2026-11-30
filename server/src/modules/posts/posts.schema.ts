@@ -32,6 +32,9 @@ export const postDraftPayloadSchema = z.object({
 });
 
 export const sharePostSchema = z.object({ recipientId: uuidSchema });
+export const createRepostSchema = z.object({
+  commentary: z.string().trim().max(3000).default(""),
+});
 
 export const commentParamsSchema = z.object({
   postId: uuidSchema,
@@ -120,3 +123,4 @@ export type CreateCommentInput = z.infer<typeof createCommentSchema>;
 export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;
 export type PostFeedQuery = z.infer<typeof postFeedQuerySchema>;
 export type SharePostInput = z.infer<typeof sharePostSchema>;
+export type CreateRepostInput = z.infer<typeof createRepostSchema>;

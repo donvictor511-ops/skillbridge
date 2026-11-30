@@ -41,6 +41,35 @@ interface PostCardProps {
   post: Post;
 }
 
+interface PostMediaProps {
+  imageUrls?: string[];
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  label: string;
+}
+
+function PostMedia({ imageUrls = [], imageUrl, videoUrl, label }: PostMediaProps) {
+  const images = imageUrls.length ? imageUrls : imageUrl ? [imageUrl] : [];
+
+  return (
+    <>
+      {images.length > 0 ? (
+        <div className={`mt-4 grid gap-2 overflow-hidden rounded-xl ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          {images.map((url, index) => (
+            <img key={`${url}-${index}`} src={url} alt={`${label} attachment ${index + 1}`} loading="lazy" className="max-h-[480px] min-h-0 w-full rounded-xl border border-slate-100 object-cover" />
+          ))}
+        </div>
+      ) : null}
+      {videoUrl ? (
+        <video controls preload="metadata" playsInline className="mt-4 max-h-[480px] w-full rounded-xl border border-slate-100 bg-black">
+          <source src={videoUrl} />
+          Your browser does not support video playback.
+        </video>
+      ) : null}
+    </>
+  );
+}
+
 function formatPostDate(date: string): string {
   const parsedDate = new Date(date);
 
@@ -69,6 +98,8 @@ export function PostCard({ post }: PostCardProps) {
   const reactionCloseTimer = useRef<number | null>(null);
   const reactionHoldTriggered = useRef(false);
   const [showShareOptions, setShowShareOptions] = useState(false);
+  const [showQuoteComposer, setShowQuoteComposer] = useState(false);
+  const [quoteCommentary, setQuoteCommentary] = useState("");
   const [shareCopied, setShareCopied] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [showConnections, setShowConnections] = useState(false);
@@ -84,6 +115,15 @@ export function PostCard({ post }: PostCardProps) {
     document.addEventListener("pointerdown", closePostPopovers);
     return () => document.removeEventListener("pointerdown", closePostPopovers);
   }, []);
+
+  useEffect(() => {
+    if (!showQuoteComposer) return;
+    function closeQuoteComposer(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowQuoteComposer(false);
+    }
+    document.addEventListener("keydown", closeQuoteComposer);
+    return () => document.removeEventListener("keydown", closeQuoteComposer);
+  }, [showQuoteComposer]);
   const [sharedWithName, setSharedWithName] = useState<string | null>(null);
   const [repostError, setRepostError] = useState<string | null>(null);
 
@@ -193,10 +233,24 @@ export function PostCard({ post }: PostCardProps) {
       if (post.isRepostedByViewer) {
         await undoRepostMutation.mutateAsync(post.repostOf?.id ?? post.id);
       } else {
-        await repostMutation.mutateAsync(post.repostOf?.id ?? post.id);
+        await repostMutation.mutateAsync({ postId: post.repostOf?.id ?? post.id, commentary: "" });
       }
     } catch {
       setRepostError("Could not update your repost. Please try again.");
+    }
+  }
+
+  async function handleQuoteRepost() {
+    const commentary = quoteCommentary.trim();
+    if (!commentary || commentary.length > 3000 || post.isRepostedByViewer) return;
+
+    setRepostError(null);
+    try {
+      await repostMutation.mutateAsync({ postId: post.repostOf?.id ?? post.id, commentary });
+      setShowQuoteComposer(false);
+      setQuoteCommentary("");
+    } catch {
+      setRepostError("Could not repost this post. Please try again.");
     }
   }
 
@@ -420,26 +474,28 @@ export function PostCard({ post }: PostCardProps) {
                 </p>
               )}
             </div>
+          ) : post.repostOf ? (
+            <>
+              {post.content.trim() ? <PostContent content={post.content} mentions={post.mentions} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" /> : null}
+              <PostMedia imageUrls={post.imageUrls} imageUrl={post.imageUrl} videoUrl={post.videoUrl} label="Repost commentary" />
+              <div className="mt-4 overflow-hidden rounded-xl border border-line bg-page/50 p-3 sm:p-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Link to={profilePath(post.repostOf.author.userId)} aria-label={`View ${post.repostOf.author.displayName}'s profile`} className="shrink-0">
+                    <Avatar name={post.repostOf.author.displayName} src={post.repostOf.author.avatarUrl} size="sm" />
+                  </Link>
+                  <Link to={profilePath(post.repostOf.author.userId)} className="truncate text-sm font-semibold text-ink hover:text-brand hover:underline">
+                    {post.repostOf.author.displayName}
+                  </Link>
+                </div>
+                {post.repostOf.content.trim() ? <PostContent content={post.repostOf.content} mentions={post.repostOf.mentions} className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800" /> : null}
+                <PostMedia imageUrls={post.repostOf.imageUrls} imageUrl={post.repostOf.imageUrl} videoUrl={post.repostOf.videoUrl} label="Original post" />
+              </div>
+            </>
           ) : (
-            <PostContent content={post.content} mentions={post.mentions} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" />
-          )}
-
-          {!isEditing && (post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []).length > 0 ? (
-            <div className={`mt-4 grid gap-2 overflow-hidden rounded-xl ${post.imageUrls.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-              {(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []).map((imageUrl, index) => <img key={`${imageUrl}-${index}`} src={imageUrl} alt={`Post attachment ${index + 1}`} loading="lazy" className="max-h-[480px] min-h-0 w-full rounded-xl border border-slate-100 object-cover" />)}
-            </div>
-          ) : null}
-
-          {!isEditing && post.videoUrl && (
-            <video
-              controls
-              preload="metadata"
-              playsInline
-              className="mt-4 max-h-[480px] w-full rounded-xl border border-slate-100 bg-black"
-            >
-              <source src={post.videoUrl} />
-              Your browser does not support video playback.
-            </video>
+            <>
+              <PostContent content={post.content} mentions={post.mentions} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" />
+              <PostMedia imageUrls={post.imageUrls} imageUrl={post.imageUrl} videoUrl={post.videoUrl} label="Post" />
+            </>
           )}
         </div>
 
@@ -503,6 +559,7 @@ export function PostCard({ post }: PostCardProps) {
             {showShareOptions && (
               <div className="absolute bottom-full right-0 z-20 mb-2 w-56 rounded-xl border border-line bg-surface p-2 shadow-card" role="menu" aria-label="Share post">
                 {typeof navigator.share === "function" && <button type="button" role="menuitem" onClick={() => void handleDeviceShare()} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page">Share with…</button>}
+                {(!isOwner || post.repostOf) && !post.isRepostedByViewer ? <button type="button" role="menuitem" onClick={() => { setShowQuoteComposer(true); setShowShareOptions(false); setRepostError(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page">Repost with your thoughts</button> : null}
                 <button type="button" role="menuitem" onClick={() => void handleCopyLink()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page">
                   {shareCopied ? <Check className="h-4 w-4 text-success-strong" /> : <Link2 className="h-4 w-4" />}
                   {shareCopied ? "Link copied" : "Copy post link"}
@@ -541,6 +598,28 @@ export function PostCard({ post }: PostCardProps) {
         {bookmarkMutation.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Could not update your saved posts. Please try again.</p> : null}
 
         {repostError ? <p role="alert" className="mt-2 text-sm text-red-600">{repostError}</p> : null}
+
+        {showQuoteComposer ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !repostMutation.isPending) setShowQuoteComposer(false); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby={`quote-repost-title-${post.id}`} className="my-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-4 shadow-2xl sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 id={`quote-repost-title-${post.id}`} className="text-lg font-semibold text-ink">Repost with your thoughts</h2>
+                <button type="button" onClick={() => setShowQuoteComposer(false)} disabled={repostMutation.isPending} aria-label="Close repost composer" className="rounded-lg px-3 py-2 text-sm text-muted hover:bg-page disabled:opacity-50">Close</button>
+              </div>
+              <Textarea label="Your commentary" value={quoteCommentary} onChange={(event) => setQuoteCommentary(event.target.value)} maxLength={3000} rows={4} placeholder="Add your perspective…" autoFocus />
+              <p className="mt-1 text-right text-xs text-muted">{quoteCommentary.length}/3000</p>
+              <div className="mt-4 rounded-xl border border-line bg-page/50 p-3">
+                <p className="text-xs font-medium text-muted">Original post by {post.repostOf?.author.displayName ?? post.author.displayName}</p>
+                <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-sm text-ink">{post.repostOf?.content || post.content || "Shared a post"}</p>
+              </div>
+              {repostError ? <p role="alert" className="mt-3 text-sm text-danger-strong">{repostError}</p> : null}
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setShowQuoteComposer(false)} disabled={repostMutation.isPending}>Cancel</Button>
+                <Button size="sm" onClick={() => void handleQuoteRepost()} loading={repostMutation.isPending} disabled={!quoteCommentary.trim() || quoteCommentary.length > 3000 || post.isRepostedByViewer}>Repost</Button>
+              </div>
+            </section>
+          </div>
+        ) : null}
 
         {deleteMutation.isError && (
           <p role="alert" className="mt-2 text-sm text-red-600">
