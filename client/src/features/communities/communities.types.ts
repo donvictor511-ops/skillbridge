@@ -9,6 +9,7 @@ export interface CommunitySummary {
   description: string;
   guidelines: string;
   coverImageUrl: string | null;
+  visibility: "public" | "private";
   owner: CommunityPerson;
   memberCount: number;
   postCount: number;

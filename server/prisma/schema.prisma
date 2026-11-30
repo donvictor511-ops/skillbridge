@@ -84,6 +84,13 @@ enum CommunityRole {
   @@map("community_role")
 }
 
+enum CommunityVisibility {
+  public
+  private
+
+  @@map("community_visibility")
+}
+
 enum CommunityInvitationStatus {
   pending
   accepted
@@ -396,6 +403,7 @@ model Community {
   description String            @db.VarChar(600)
   guidelines  String            @default("") @db.VarChar(5000)
   coverImageUrl String?         @map("cover_image_url") @db.VarChar(2048)
+  visibility CommunityVisibility @default(public)
   createdAt   DateTime          @default(now()) @map("created_at")
   updatedAt   DateTime          @updatedAt @map("updated_at")
   owner       User              @relation("CommunityOwner", fields: [ownerId], references: [id], onDelete: Cascade)
@@ -407,6 +415,7 @@ model Community {
 
   @@index([name])
   @@index([ownerId])
+  @@index([visibility, updatedAt])
   @@map("communities")
 }
 

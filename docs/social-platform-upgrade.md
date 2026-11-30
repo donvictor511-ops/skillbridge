@@ -44,6 +44,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Made profile follower and following counts open paginated lists of visible profiles.
 - Added moderator-managed community announcements that stay above regular discussions and notify group members when promoted.
 - Added uploadable community cover images in the group directory and group header, editable by owners and moderators.
+- Added public and invite-only private groups. Private discussions and member lists are available only to members; existing groups remain public.
 - Added post link previews with server-side HTTPS, public-address, redirect, response-size, and timeout checks; previews show page metadata in the composer and feed.
   - Added persistent per-member post hiding. Hidden posts leave the feed and can be reviewed and restored from Privacy and safety settings.
 - Added the additive `20261130160000_add_post_comment_controls` migration with a default that keeps existing posts open to comments.

@@ -14,12 +14,12 @@ export async function getCommunity(communityId: string): Promise<CommunityDetail
   return response.data.data;
 }
 
-export async function createCommunity(input: { name: string; description: string; guidelines: string; coverImageUrl?: string | null }): Promise<CommunityDetail> {
+export async function createCommunity(input: { name: string; description: string; guidelines: string; coverImageUrl?: string | null; visibility: "public" | "private" }): Promise<CommunityDetail> {
   const response = await apiClient.post<ApiSuccessResponse<CommunityDetail>>("/communities", input);
   return response.data.data;
 }
 
-export async function updateCommunity(input: { id: string; name: string; description: string; guidelines: string; coverImageUrl?: string | null }): Promise<CommunityDetail> {
+export async function updateCommunity(input: { id: string; name: string; description: string; guidelines: string; coverImageUrl?: string | null; visibility: "public" | "private" }): Promise<CommunityDetail> {
   const { id, ...body } = input;
   const response = await apiClient.patch<ApiSuccessResponse<CommunityDetail>>(`/communities/${encodeURIComponent(id)}`, body);
   return response.data.data;

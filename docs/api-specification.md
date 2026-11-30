@@ -317,16 +317,19 @@ to discover; only members can read or create discussions and replies. The
 community owner and moderators can update group details, review reports, and
 moderate content. Only the owner can assign moderator roles or delete a group.
 
-- `GET /communities?search=<text>&mine=true` searches groups or lists the
+- `GET /communities?search=<text>&mine=true` searches discoverable groups or lists the
   caller's memberships; `POST /communities` creates a group with `name`,
-  `description`, optional `guidelines`, and optional `coverImageUrl`. Cover
-  images must be uploaded through `POST /posts/media` and use a Cloudinary URL.
+  `description`, optional `guidelines`, optional `coverImageUrl`, and optional
+  `visibility` (`public` by default or `private`). Cover images must be uploaded
+  through `POST /posts/media` and use a Cloudinary URL.
 - `GET /communities/:communityId` reads group details, membership, discussions,
   replies, and (for moderators) pending reports.
 - `PATCH /communities/:communityId` updates group details, including setting
-  `coverImageUrl` to `null` to remove the cover; `DELETE` on this path deletes
-  the group and its content (owner only).
-- `POST /communities/:communityId/membership` joins; `DELETE` leaves.
+  `coverImageUrl` to `null` to remove the cover and changing visibility;
+  `DELETE` on this path deletes the group and its content (owner only).
+- `POST /communities/:communityId/membership` joins a public group; private
+  groups require an invitation. Nonmembers can see a private group's directory
+  details but cannot read discussions or membership; `DELETE` leaves.
 - `POST /communities/:communityId/invitations` invites an accepted connection.
   Sending again for an already-pending invitation returns the pending result
   without sending a duplicate notification; already-members receive an

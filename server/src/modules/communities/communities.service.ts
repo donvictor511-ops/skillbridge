@@ -39,14 +39,13 @@ async function requireModerator(communityId: string, userId: string) {
 
 export async function listCommunities(userId: string, search?: string, mine = false) {
   const query = search?.trim();
+  const membershipFilter = mine ? { members: { some: { userId } } } : {};
+  const searchFilter = query ? { OR: [
+    { name: { contains: query, mode: "insensitive" as const } },
+    { description: { contains: query, mode: "insensitive" as const } },
+  ] } : {};
   const rows = await prisma.community.findMany({
-    where: {
-      ...(mine ? { members: { some: { userId } } } : {}),
-      ...(query ? { OR: [
-        { name: { contains: query, mode: "insensitive" } },
-        { description: { contains: query, mode: "insensitive" } },
-      ] } : {}),
-    },
+    where: { AND: [membershipFilter, searchFilter] },
     orderBy: [{ members: { _count: "desc" } }, { updatedAt: "desc" }],
     take: 60,
     include: {
@@ -57,13 +56,13 @@ export async function listCommunities(userId: string, search?: string, mine = fa
   });
   return rows.map((row) => ({
     id: row.id, name: row.name, description: row.description,
-    guidelines: row.guidelines, coverImageUrl: row.coverImageUrl, owner: row.owner,
+    guidelines: row.guidelines, coverImageUrl: row.coverImageUrl, visibility: row.visibility, owner: row.owner,
     memberCount: row._count.members, postCount: row._count.posts,
     myRole: row.members[0]?.role ?? null, createdAt: row.createdAt.toISOString(),
   }));
 }
 
-export async function createCommunity(userId: string, input: { name: string; description: string; guidelines?: string; coverImageUrl?: string | null }) {
+export async function createCommunity(userId: string, input: { name: string; description: string; guidelines?: string; coverImageUrl?: string | null; visibility?: "public" | "private" }) {
   const community = await prisma.community.create({
     data: {
       ownerId: userId,
@@ -71,6 +70,7 @@ export async function createCommunity(userId: string, input: { name: string; des
       description: input.description,
       guidelines: input.guidelines ?? "",
       coverImageUrl: input.coverImageUrl ?? null,
+      visibility: input.visibility ?? "public",
       members: { create: { userId, role: "owner" } },
     },
     select: { id: true },
@@ -79,20 +79,22 @@ export async function createCommunity(userId: string, input: { name: string; des
 }
 
 export async function getCommunity(userId: string, communityId: string) {
-  const community = await prisma.community.findUnique({
-    where: { id: communityId },
-    include: {
-      owner: { select: authorSelect },
-      _count: { select: { members: true, posts: { where: { moderationStatus: "published" } } } },
-      members: {
-        orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
-        take: 100,
-        include: { user: { select: authorSelect } },
+  const [community, membership] = await Promise.all([
+    prisma.community.findUnique({
+      where: { id: communityId },
+      include: {
+        owner: { select: authorSelect },
+        _count: { select: { members: true, posts: { where: { moderationStatus: "published" } } } },
+        members: {
+          orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
+          take: 100,
+          include: { user: { select: authorSelect } },
+        },
       },
-    },
-  });
+    }),
+    prisma.communityMember.findUnique({ where: { communityId_userId: { communityId, userId } } }),
+  ]);
   if (!community) throw missingCommunity();
-  const membership = community.members.find((member) => member.userId === userId);
   const posts = membership ? await prisma.communityPost.findMany({
     where: { communityId, moderationStatus: "published" }, orderBy: [{ isAnnouncement: "desc" }, { createdAt: "desc" }, { id: "desc" }], take: 50,
     include: {
@@ -107,7 +109,7 @@ export async function getCommunity(userId: string, communityId: string) {
     }) : [];
   return {
     id: community.id, name: community.name, description: community.description,
-    guidelines: community.guidelines, coverImageUrl: community.coverImageUrl, owner: community.owner,
+    guidelines: community.guidelines, coverImageUrl: community.coverImageUrl, visibility: community.visibility, owner: community.owner,
     memberCount: community._count.members, postCount: community._count.posts,
     myRole: membership?.role ?? null, createdAt: community.createdAt.toISOString(),
     members: membership ? community.members.map((member) => ({
@@ -122,7 +124,7 @@ export async function getCommunity(userId: string, communityId: string) {
   };
 }
 
-export async function updateCommunity(userId: string, communityId: string, input: { name?: string; description?: string; guidelines?: string; coverImageUrl?: string | null }) {
+export async function updateCommunity(userId: string, communityId: string, input: { name?: string; description?: string; guidelines?: string; coverImageUrl?: string | null; visibility?: "public" | "private" }) {
   await requireModerator(communityId, userId);
   await prisma.community.update({ where: { id: communityId }, data: input });
   return getCommunity(userId, communityId);
@@ -135,7 +137,9 @@ export async function deleteCommunity(userId: string, communityId: string) {
 }
 
 export async function joinCommunity(userId: string, communityId: string) {
-  await requireCommunity(communityId);
+  const community = await requireCommunity(communityId);
+  const current = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId, userId } }, select: { userId: true } });
+  if (!current && community.visibility === "private") throw new AppError(403, "COMMUNITY_INVITE_REQUIRED", "This private group is invite-only. Ask a member to invite you.");
   await prisma.communityMember.upsert({
     where: { communityId_userId: { communityId, userId } },
     create: { communityId, userId }, update: {},
