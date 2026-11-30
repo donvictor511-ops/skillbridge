@@ -60,8 +60,8 @@ export function GlobalSearchBox({ compact = false }: { compact?: boolean }): Rea
   const query = useGlobalSearch(debounced, isOpen);
   const suggestions = useMemo(() => {
     if (!query.data) return [];
-    const { people, posts, communities, jobs, projects } = query.data.groups;
-    return [...people, ...posts, ...communities, ...jobs, ...projects].slice(0, 8);
+    const { people, posts, communities, jobs, projects, skills } = query.data.groups;
+    return [...people, ...posts, ...communities, ...jobs, ...projects, ...skills].slice(0, 8);
   }, [query.data]);
 
   function saveRecentSearch(search: string) {

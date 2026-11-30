@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
-import { BriefcaseBusiness, FolderKanban, Search, Users, UsersRound, MessageSquareText, LoaderCircle } from "lucide-react";
+import { BriefcaseBusiness, FolderKanban, Search, Users, UsersRound, MessageSquareText, LoaderCircle, Sparkles } from "lucide-react";
 import { Avatar, Card, EmptyState } from "../../components/ui";
 import { useGlobalSearch } from "./searchQueries";
 import type { GlobalSearchItem } from "./searchService";
 
-type Filter = "all" | "people" | "posts" | "communities" | "jobs" | "projects";
+type Filter = "all" | "people" | "posts" | "communities" | "jobs" | "projects" | "skills";
 const groups: Array<{ key: Exclude<Filter, "all">; title: string; icon: typeof Users }> = [
   { key: "people", title: "People", icon: Users },
   { key: "posts", title: "Posts and discussions", icon: MessageSquareText },
   { key: "communities", title: "Communities", icon: UsersRound },
   { key: "jobs", title: "Jobs", icon: BriefcaseBusiness },
   { key: "projects", title: "Projects", icon: FolderKanban },
+  { key: "skills", title: "Skills", icon: Sparkles },
 ];
 
 export function SearchPage(): ReactElement {
@@ -39,7 +40,7 @@ function SearchResults({ query, page }: { query: string; page: number }): ReactE
   return <main className="min-h-screen bg-page px-4 py-8 sm:px-6"><div className="mx-auto max-w-4xl space-y-5">
     <header><p className="text-sm font-semibold text-brand">Search SkillBridge</p><h1 className="mt-1 text-2xl font-bold text-navy sm:text-3xl">Find people and opportunities</h1></header>
     <form onSubmit={submit} role="search" className="flex gap-2"><label className="relative flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl border border-line bg-surface px-4 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20"><Search className="h-5 w-5 shrink-0 text-muted" /><span className="sr-only">Search all of SkillBridge</span><input autoFocus type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="People, posts, skills, groups, jobs, projects…" className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none" /></label><button disabled={draft.trim().length < 2} type="submit" className="rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50">Search</button></form>
-    {!query ? <Card><EmptyState icon={Search} title="What are you looking for?" description="Search across public profiles, posts, communities, open jobs, and projects." /></Card> : null}
+    {!query ? <Card><EmptyState icon={Search} title="What are you looking for?" description="Search across visible profiles, posts, communities, open jobs, portfolio projects, and skills." /></Card> : null}
     {query && results.isPending ? <Card className="flex items-center justify-center gap-3 py-12 text-sm text-muted"><LoaderCircle className="h-5 w-5 animate-spin" />Searching SkillBridge…</Card> : null}
     {query && results.isError ? <Card role="alert" className="text-sm text-danger-strong">Search is unavailable right now. Please try again.</Card> : null}
     {groupData ? <>

@@ -3,7 +3,7 @@ import type { ApiSuccessResponse } from "../../types/api";
 
 export interface GlobalSearchItem {
   id: string;
-  type: "person" | "post" | "community" | "job" | "project";
+  type: "person" | "post" | "community" | "job" | "project" | "skill";
   title: string;
   description: string;
   imageUrl: string | null;
@@ -12,7 +12,7 @@ export interface GlobalSearchItem {
 }
 export interface GlobalSearchResults {
   query: string;
-  groups: { people: GlobalSearchItem[]; posts: GlobalSearchItem[]; communities: GlobalSearchItem[]; jobs: GlobalSearchItem[]; projects: GlobalSearchItem[] };
+  groups: { people: GlobalSearchItem[]; posts: GlobalSearchItem[]; communities: GlobalSearchItem[]; jobs: GlobalSearchItem[]; projects: GlobalSearchItem[]; skills: GlobalSearchItem[] };
   total: number;
   page: number;
   hasMore: boolean;

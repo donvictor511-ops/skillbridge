@@ -89,7 +89,9 @@ export function ProfileView({
 
       <EducationSection education={profile.education} isOwner={isOwner} />
 
-      <ProjectsSection projects={profile.projects} isOwner={isOwner} />
+      <div id="projects" className="scroll-mt-24">
+        <ProjectsSection projects={profile.projects} isOwner={isOwner} />
+      </div>
 
       {profile.business ? (
         <BusinessSection business={profile.business} />

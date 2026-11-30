@@ -3,7 +3,7 @@ import { visiblePostWhere } from "../posts/postVisibility";
 
 export interface GlobalSearchItem {
   id: string;
-  type: "person" | "post" | "community" | "job" | "project";
+  type: "person" | "post" | "community" | "job" | "project" | "skill";
   title: string;
   description: string;
   imageUrl: string | null;
@@ -17,7 +17,7 @@ export async function globalSearch(viewerId: string, query: string, page = 1) {
   const term = query.trim();
   const skip = (page - 1) * SEARCH_PAGE_SIZE;
   const contains = (value: string) => ({ contains: value, mode: "insensitive" as const });
-  const [profiles, posts, postComments, communities, jobs, projects, discussions, communityComments] = await Promise.all([
+  const [profiles, posts, postComments, communities, jobs, projects, portfolioProjects, skills, discussions, communityComments] = await Promise.all([
     prisma.profile.findMany({
       where: {
         visibility: { in: ["public", "members"] },
@@ -71,6 +71,55 @@ export async function globalSearch(viewerId: string, query: string, page = 1) {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take: SEARCH_PAGE_SIZE + 1,
       select: { id: true, title: true, description: true, category: true, skills: true },
     }),
+    prisma.portfolioProject.findMany({
+      where: {
+        profile: {
+          is: {
+            visibility: { in: ["public", "members"] },
+            user: {
+              is: {
+                onboardedAt: { not: null },
+                blocksMade: { none: { blockedId: viewerId } },
+                blocksReceived: { none: { blockerId: viewerId } },
+              },
+            },
+          },
+        },
+        OR: [
+          { title: contains(term) },
+          { description: contains(term) },
+          { skills: { some: { skill: { is: { name: contains(term) } } } } },
+        ],
+      },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip, take: SEARCH_PAGE_SIZE + 1,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        imageUrl: true,
+        profile: { select: { userId: true, displayName: true } },
+        skills: { select: { skill: { select: { name: true } } } },
+      },
+    }),
+    prisma.skill.findMany({
+      where: {
+        name: contains(term),
+        users: {
+          some: {
+            user: {
+              is: {
+                onboardedAt: { not: null },
+                blocksMade: { none: { blockedId: viewerId } },
+                blocksReceived: { none: { blockerId: viewerId } },
+                profile: { is: { visibility: { in: ["public", "members"] } } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ name: "asc" }, { id: "asc" }], skip, take: SEARCH_PAGE_SIZE + 1,
+      select: { id: true, name: true },
+    }),
     prisma.communityPost.findMany({
       where: { moderationStatus: "published", author: { is: { blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } } } }, community: { is: { members: { some: { userId: viewerId } } } }, OR: [{ content: contains(term) }, { community: { is: { name: contains(term) } } }] },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip, take: SEARCH_PAGE_SIZE + 1,
@@ -96,6 +145,8 @@ export async function globalSearch(viewerId: string, query: string, page = 1) {
     ...communities.slice(0, SEARCH_PAGE_SIZE).map((community) => ({ id: community.id, type: "community" as const, title: community.name, description: community.description, imageUrl: null, meta: `${community._count.members} members`, href: `/communities?communityId=${encodeURIComponent(community.id)}` })),
     ...jobs.slice(0, SEARCH_PAGE_SIZE).map((job) => ({ id: job.id, type: "job" as const, title: job.title, description: job.description, imageUrl: null, meta: [job.category, job.location].filter(Boolean).join(" · "), href: `/jobs/${encodeURIComponent(job.id)}` })),
     ...projects.slice(0, SEARCH_PAGE_SIZE).map((project) => ({ id: project.id, type: "project" as const, title: project.title, description: project.description, imageUrl: null, meta: [project.category, project.skills.slice(0, 3).join(", ")].filter(Boolean).join(" · "), href: `/projects/${encodeURIComponent(project.id)}` })),
+    ...portfolioProjects.slice(0, SEARCH_PAGE_SIZE).map((project) => ({ id: project.id, type: "project" as const, title: project.title, description: project.description, imageUrl: project.imageUrl, meta: [project.profile.displayName, project.skills.map(({ skill }) => skill.name).slice(0, 3).join(", ")].filter(Boolean).join(" · "), href: `/profile/${encodeURIComponent(project.profile.userId)}#projects` })),
+    ...skills.slice(0, SEARCH_PAGE_SIZE).map((skill) => ({ id: skill.id, type: "skill" as const, title: skill.name, description: `Explore professionals who list ${skill.name}.`, imageUrl: null, meta: "Skill", href: `/discover?skill=${encodeURIComponent(skill.name)}&page=1&limit=12` })),
   ];
 
   return {
@@ -106,9 +157,10 @@ export async function globalSearch(viewerId: string, query: string, page = 1) {
       communities: items.filter((item) => item.type === "community"),
       jobs: items.filter((item) => item.type === "job"),
       projects: items.filter((item) => item.type === "project"),
+      skills: items.filter((item) => item.type === "skill"),
     },
     total: items.length,
     page,
-    hasMore: [profiles, posts, postComments, communities, jobs, projects, discussions, communityComments].some((rows) => rows.length > SEARCH_PAGE_SIZE),
+    hasMore: [profiles, posts, postComments, communities, jobs, projects, portfolioProjects, skills, discussions, communityComments].some((rows) => rows.length > SEARCH_PAGE_SIZE),
   };
 }
