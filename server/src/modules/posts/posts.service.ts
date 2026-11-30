@@ -66,7 +66,7 @@ function postNotFound(): AppError {
 
 async function notifyPostMentions(
   tx: Prisma.TransactionClient,
-  input: { authorId: string; postId: string; content: string; mentionUserIds: string[] },
+  input: { authorId: string; postId: string; content: string; mentionUserIds: string[]; message?: string },
 ): Promise<void> {
   const mentionIds = [...new Set(input.mentionUserIds)].filter((userId) => userId !== input.authorId);
   if (!mentionIds.length) return;
@@ -83,7 +83,7 @@ async function notifyPostMentions(
     });
     if (!canViewPost) continue;
     await tx.notification.create({
-      data: { recipientId: user.id, actorId: input.authorId, type: "post_mention", message: "mentioned you in a post.", resourceId: input.postId },
+      data: { recipientId: user.id, actorId: input.authorId, type: "post_mention", message: input.message ?? "mentioned you in a post.", resourceId: input.postId },
     });
   }
 }
@@ -772,6 +772,7 @@ export async function createComment(
     await saveModerationCase(tx, { contentType: "comment", contentId: createdComment.id, authorId, content: input.content }, assessment);
 
     if (assessment.status === "published") {
+      await notifyPostMentions(tx, { authorId, postId, content: input.content, mentionUserIds: input.mentionUserIds, message: "mentioned you in a comment." });
       const notificationTargets = new Map<string, string>();
       if (parentComment && parentComment.authorId !== authorId) notificationTargets.set(parentComment.authorId, "replied to your comment.");
       if (!parentComment && post.authorId !== authorId) notificationTargets.set(post.authorId, "commented on your post.");

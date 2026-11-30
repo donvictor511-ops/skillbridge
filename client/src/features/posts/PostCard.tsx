@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Share2, Link2, Check, Repeat2, MessageCircle, MoreHorizontal, Bookmark, ThumbsUp } from "lucide-react";
+import { Share2, Link2, Check, Repeat2, MessageCircle, Bookmark, ThumbsUp } from "lucide-react";
 
 import { paths, profilePath } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
@@ -67,7 +67,6 @@ export function PostCard({ post }: PostCardProps) {
   const reactionHoldTimer = useRef<number | null>(null);
   const reactionCloseTimer = useRef<number | null>(null);
   const reactionHoldTriggered = useRef(false);
-  const [showMoreActions, setShowMoreActions] = useState(false);
   const [showShareOptions, setShowShareOptions] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
@@ -77,7 +76,6 @@ export function PostCard({ post }: PostCardProps) {
     function closePostPopovers(event: PointerEvent) {
       if (event.target instanceof Element && !event.target.closest("[data-post-actions]")) {
         setShowReactionPicker(false);
-        setShowMoreActions(false);
         setShowShareOptions(false);
         setShowConnections(false);
       }
@@ -535,14 +533,7 @@ export function PostCard({ post }: PostCardProps) {
               </div>
             )}
           </div>
-          <div className="relative min-w-0 sm:hidden">
-            <button type="button" onClick={() => setShowMoreActions((value) => !value)} aria-label="More post actions" aria-expanded={showMoreActions} className="inline-flex w-full items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />More
-            </button>
-            {showMoreActions ? <div className="absolute bottom-full right-0 z-30 mb-2 w-56 rounded-xl border border-line bg-surface p-2 shadow-card">
-              <button type="button" onClick={() => { void handleRepost(); setShowMoreActions(false); }} disabled={repostMutation.isPending || undoRepostMutation.isPending || (isOwner && !post.repostOf)} aria-pressed={post.isRepostedByViewer} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-page disabled:opacity-50"><Repeat2 className="h-4 w-4" />{post.isRepostedByViewer ? "Undo repost" : "Repost"}</button>
-            </div> : null}
-          </div>
+          {(!isOwner || post.repostOf) ? <button type="button" onClick={() => void handleRepost()} disabled={repostMutation.isPending || undoRepostMutation.isPending} aria-pressed={post.isRepostedByViewer} className={`flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold transition sm:hidden ${post.isRepostedByViewer ? "text-emerald-700" : "text-slate-600 hover:bg-slate-100"}`}><Repeat2 className="h-4 w-4" aria-hidden="true" />{post.isRepostedByViewer ? "Reposted" : "Repost"}</button> : null}
         </div>
 
         {showComments && <CommentSection postId={post.id} />}

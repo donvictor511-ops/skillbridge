@@ -7,6 +7,7 @@ import { Avatar } from "../../components/ui/Avatar";
 import { Button } from "../../components/ui/Button";
 import { Textarea } from "../../components/ui/Textarea";
 import { useCurrentUser } from "../auth/authQueries";
+import { useGlobalSearch } from "../search/searchQueries";
 import {
   useComments,
   useCreateComment,
@@ -50,6 +51,10 @@ export function CommentSection({ postId }: CommentSectionProps) {
   const [replyTarget, setReplyTarget] = useState<PostComment | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
+  const [mentionQuery, setMentionQuery] = useState("");
+  const [mentionStart, setMentionStart] = useState<number | null>(null);
+  const [mentionCursor, setMentionCursor] = useState(0);
+  const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
   const replyComposerRef = useRef<HTMLFormElement>(null);
 
   const [mediaFile, setMediaFile] = useState<File | null>(null);
@@ -60,6 +65,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
 
   const currentUserQuery = useCurrentUser();
   const commentsQuery = useComments(postId);
+  const mentionResults = useGlobalSearch(mentionQuery, Boolean(mentionQuery));
 
   const createMutation = useCreateComment();
   const updateMutation = useUpdateComment();
@@ -158,6 +164,31 @@ export function CommentSection({ postId }: CommentSectionProps) {
     setMediaError(null);
   }
 
+  function handleContentChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    const next = event.target.value;
+    const cursor = event.target.selectionStart;
+    setContent(next);
+    setMentionCursor(cursor);
+    const match = next.slice(0, cursor).match(/(?:^|\s)@([\p{L}\p{N}_]{2,30})$/u);
+    if (match) {
+      setMentionQuery(match[1]);
+      setMentionStart(cursor - match[1].length - 1);
+    } else {
+      setMentionQuery("");
+      setMentionStart(null);
+    }
+  }
+
+  function insertMention(userId: string, name: string) {
+    if (mentionStart === null) return;
+    const next = `${content.slice(0, mentionStart)}@${name} ${content.slice(mentionCursor)}`;
+    setContent(next);
+    setMentionQuery("");
+    setMentionStart(null);
+    setMentionCursor(mentionStart + name.length + 2);
+    setMentionUserIds((current) => current.includes(userId) ? current : [...current, userId]);
+  }
+
   async function handleCreateComment() {
     const trimmedContent = content.trim();
 
@@ -195,6 +226,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
         postId,
         input: {
           content: trimmedContent,
+          mentionUserIds,
           ...(replyTarget ? { parentCommentId: replyTarget.id } : {}),
           imageUrl,
           videoUrl,
@@ -202,6 +234,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
       });
 
       setContent("");
+      setMentionUserIds([]);
       setReplyTarget(null);
       removeMedia();
     } catch {
@@ -275,11 +308,11 @@ export function CommentSection({ postId }: CommentSectionProps) {
         onSubmit={(event) => { event.preventDefault(); void handleCreateComment(); }}
         className={`space-y-2 rounded-xl ${replyTarget ? "mt-3 border border-blue-100 bg-white p-3" : "border border-slate-200 bg-white p-3"}`}
       >
-        {replyTarget ? <div className="flex items-center justify-between gap-2 text-xs text-blue-800"><span>Replying to <strong>{replyTarget.author.displayName}</strong></span><button type="button" onClick={() => { setReplyTarget(null); setContent(""); removeMedia(); }} className="shrink-0 font-semibold hover:underline">Cancel</button></div> : null}
+        {replyTarget ? <div className="flex items-center justify-between gap-2 text-xs text-blue-800"><span>Replying to <strong>{replyTarget.author.displayName}</strong></span><button type="button" onClick={() => { setReplyTarget(null); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); removeMedia(); }} className="shrink-0 font-semibold hover:underline">Cancel</button></div> : null}
         <Textarea
           label={replyTarget ? "Write a reply" : "Write a comment"}
           value={content}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={handleContentChange}
           placeholder={replyTarget ? `Reply to ${replyTarget.author.displayName}…` : "Write a comment…"}
           rows={2}
           maxLength={MAX_COMMENT_LENGTH}
@@ -287,6 +320,11 @@ export function CommentSection({ postId }: CommentSectionProps) {
           disabled={isBusy}
           className="min-h-16 rounded-2xl bg-slate-50"
         />
+        {mentionQuery && mentionStart !== null ? <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-md" role="listbox" aria-label="Mention suggestions">
+          {mentionResults.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Searching people…</p> : null}
+          {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.id, person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}
+          {mentionResults.isSuccess && mentionResults.data.groups.people.length === 0 ? <p className="px-3 py-2 text-sm text-slate-500">No matching people found.</p> : null}
+        </div> : null}
         {mediaPreviewUrl && mediaType ? <div className="relative overflow-hidden rounded-xl border border-slate-200">
           {mediaType === "image" ? <img src={mediaPreviewUrl} alt="Selected comment attachment preview" className="max-h-72 w-full object-contain" /> : <video src={mediaPreviewUrl} controls preload="metadata" playsInline className="max-h-72 w-full bg-black" />}
           <button type="button" onClick={removeMedia} disabled={isBusy} className="absolute right-2 top-2 rounded-lg bg-black/70 px-3 py-1.5 text-sm font-medium text-white hover:bg-black disabled:opacity-50">Remove media</button>
@@ -337,7 +375,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
             </div>
             <div className="flex items-center gap-4 px-2 pt-1">
               <button type="button" onClick={() => likeMutation.mutate({ commentId: comment.id, liked: !comment.isLikedByViewer })} disabled={!currentUserQuery.data?.onboardedAt || likeMutation.isPending} aria-pressed={comment.isLikedByViewer} className={`text-xs font-semibold hover:underline disabled:opacity-50 ${comment.isLikedByViewer ? "text-blue-700" : "text-slate-500"}`}>{comment.isLikedByViewer ? "Liked" : "Like"}{comment.likesCount > 0 ? ` · ${comment.likesCount}` : ""}</button>
-              {currentUserQuery.data?.onboardedAt ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
+              {currentUserQuery.data?.onboardedAt ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
               {likeMutation.isError ? <span role="alert" className="text-xs text-red-600">Could not update reaction.</span> : null}
               {deleteMutation.isError ? <span role="alert" className="text-xs text-red-600">Unable to delete this comment. Please try again.</span> : null}
             </div>

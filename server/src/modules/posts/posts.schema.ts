@@ -76,6 +76,7 @@ export const updatePostSchema = z
 
 export const createCommentSchema = z.object({
   content: z.string().trim().min(1).max(2000),
+  mentionUserIds: mentionUserIdsSchema,
   parentCommentId: uuidSchema.optional(),
   imageUrl: mediaUrlSchema,
   videoUrl: mediaUrlSchema,

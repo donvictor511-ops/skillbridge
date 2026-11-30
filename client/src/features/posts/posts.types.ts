@@ -96,6 +96,7 @@ export interface UpdatePostInput {
 
 export interface CreateCommentInput {
   content: string;
+  mentionUserIds: string[];
   parentCommentId?: string;
   imageUrl?: string | null;
   videoUrl?: string | null;
