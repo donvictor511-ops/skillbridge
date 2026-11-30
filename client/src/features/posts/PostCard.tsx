@@ -22,6 +22,7 @@ import {
 } from "./postsQueries";
 import { CommentSection } from "./CommentSection";
 import { PostContent } from "./PostContent";
+import { PostLinkPreview } from "./PostLinkPreview";
 import { ContentReportButton } from "./ContentReportButton";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
 import { apiClient } from "../../services/apiClient";
@@ -496,12 +497,14 @@ export function PostCard({ post }: PostCardProps) {
                   </Link>
                 </div>
                 {post.repostOf.content.trim() ? <PostContent content={post.repostOf.content} mentions={post.repostOf.mentions} className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800" /> : null}
+                <PostLinkPreview content={post.repostOf.content} />
                 <PostMedia imageUrls={post.repostOf.imageUrls} imageUrl={post.repostOf.imageUrl} videoUrl={post.repostOf.videoUrl} label="Original post" />
               </div>
             </>
           ) : (
             <>
               <PostContent content={post.content} mentions={post.mentions} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" />
+              <PostLinkPreview content={post.content} />
               <PostMedia imageUrls={post.imageUrls} imageUrl={post.imageUrl} videoUrl={post.videoUrl} label="Post" />
             </>
           )}

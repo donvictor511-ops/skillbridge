@@ -20,6 +20,18 @@ export interface UploadedPostMedia {
   duration: number | null;
 }
 
+export interface PostLinkPreviewData {
+  url: string;
+  title: string;
+  description: string | null;
+  siteName: string;
+}
+
+export async function getPostLinkPreview(url: string, signal?: AbortSignal): Promise<PostLinkPreviewData> {
+  const response = await apiClient.post<{ data: PostLinkPreviewData }>("/posts/link-preview", { url }, { signal });
+  return response.data.data;
+}
+
 export async function uploadPostMedia(file: File): Promise<UploadedPostMedia> {
   const formData = new FormData();
   formData.append("file", file);

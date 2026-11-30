@@ -9,6 +9,7 @@ import { Textarea } from "../../components/ui/Textarea";
 import { useMyProfile } from "../profiles/profileQueries";
 import { useGlobalSearch } from "../search/searchQueries";
 import { useTrendingHashtags } from "../discover/discoverQueries";
+import { PostLinkPreview } from "./PostLinkPreview";
 import { useCreatePost, useCreatePostDraft, useDeletePostDraft, usePostDrafts, usePublishPostDraft, useUpdatePostDraft } from "./postsQueries";
 import { uploadPostMedia } from "./postsService";
 import type { PostVisibility } from "./posts.types";
@@ -394,6 +395,7 @@ export function PostComposer() {
           disabled={isBusy}
           className="min-h-28"
         />
+        <PostLinkPreview content={content} composer />
         {mentionQuery && mentionStart !== null ? <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="listbox" aria-label="Mention suggestions">
           {mentionResults.isPending ? <p className="px-3 py-2 text-sm text-slate-500">Searching people…</p> : null}
           {mentionResults.data?.groups.people.map((person) => <button key={person.id} type="button" role="option" onMouseDown={(event) => event.preventDefault()} onClick={() => insertMention(person.id, person.title)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-50"><Avatar name={person.title} src={person.imageUrl} size="sm" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-800">{person.title}</span><span className="block truncate text-xs text-slate-500">{person.description}</span></span></button>)}

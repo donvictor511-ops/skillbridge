@@ -29,6 +29,7 @@ import {
   deletePostDraft,
   publishPostDraft,
   setPostPinned,
+  getPostLinkPreview,
 } from "./posts.controller";
 import { uploadSinglePostMedia } from "../../middleware/uploadPostMedia";
 import { uploadPostMediaController } from "./posts.media.controller";
@@ -49,6 +50,7 @@ postsRouter.get("/bookmarks", requireAuth, getBookmarkedPosts);
 // All remaining Posts endpoints require authentication.
 postsRouter.use(requireAuth);
 postsRouter.get("/drafts", getPostDrafts);
+postsRouter.post("/link-preview", requireWriteAccess, getPostLinkPreview);
 postsRouter.post("/drafts", requireWriteAccess, createPostDraft);
 postsRouter.patch("/drafts/:draftId", requireWriteAccess, updatePostDraft);
 postsRouter.delete("/drafts/:draftId", requireWriteAccess, deletePostDraft);

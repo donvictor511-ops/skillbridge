@@ -12,6 +12,8 @@ const mediaUrlSchema = z
 const imageUrlsSchema = z.array(z.string().url().max(2048).refine((url) => url.startsWith("https://"), "Media URLs must use HTTPS.")).max(10).optional();
 const mentionUserIdsSchema = z.array(uuidSchema).max(20).default([]).transform((ids) => [...new Set(ids)]);
 
+export const postLinkPreviewSchema = z.object({ url: z.string().trim().url().max(2048) });
+
 export const postParamsSchema = z.object({
   postId: uuidSchema,
 });

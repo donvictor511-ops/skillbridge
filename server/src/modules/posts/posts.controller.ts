@@ -44,6 +44,8 @@ import {
   setPostPinned as setPostPinnedService,
 } from "./posts.service";
 import type { AuthUser } from "../auth/auth.types";
+import { postLinkPreviewSchema } from "./posts.schema";
+import { getPostLinkPreview as getPostLinkPreviewService } from "./linkPreview.service";
 
 function getAuthenticatedUser(req: Request): AuthUser {
   if (!req.user) {
@@ -63,6 +65,12 @@ function getAuthenticatedUser(req: Request): AuthUser {
   }
 
   return req.user;
+}
+
+export async function getPostLinkPreview(req: Request, res: Response): Promise<void> {
+  getAuthenticatedUser(req);
+  const { url } = postLinkPreviewSchema.parse(req.body);
+  res.status(200).json({ data: await getPostLinkPreviewService(url) });
 }
 
 export async function getPosts(req: Request, res: Response): Promise<void> {
