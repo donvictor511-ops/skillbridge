@@ -72,7 +72,7 @@ function postNotFound(): AppError {
 
 async function notifyPostMentions(
   tx: Prisma.TransactionClient,
-  input: { authorId: string; postId: string; content: string; mentionTargets: PostMentionTarget[]; mentionAllConnections?: boolean; message?: string },
+  input: { authorId: string; postId: string; content: string; mentionTargets: PostMentionTarget[]; mentionAllConnections?: boolean; message?: string; resourceTargetId?: string },
 ): Promise<void> {
   const mentionedUserIds = new Set(input.mentionTargets.map(({ userId }) => userId));
   const allConnectionUserIds = new Set<string>();
@@ -112,7 +112,7 @@ async function notifyPostMentions(
     });
     if (!canViewPost) continue;
     await tx.notification.create({
-      data: { recipientId: user.id, actorId: input.authorId, type: "post_mention", message: input.message ?? "mentioned you in a post.", resourceId: input.postId },
+      data: { recipientId: user.id, actorId: input.authorId, type: "post_mention", message: input.message ?? "mentioned you in a post.", resourceId: input.postId, ...(input.resourceTargetId ? { resourceTargetId: input.resourceTargetId } : {}) },
     });
   }
 }
@@ -882,7 +882,7 @@ export async function toggleCommentLike(userId: string, postId: string, commentI
   if (liked) {
     const result = await prisma.postCommentLike.createMany({ data: { commentId, userId }, skipDuplicates: true });
     if (result.count && comment.authorId !== userId) {
-      await prisma.notification.create({ data: { recipientId: comment.authorId, actorId: userId, type: "post_comment", message: "liked your comment.", resourceId: postId } });
+      await prisma.notification.create({ data: { recipientId: comment.authorId, actorId: userId, type: "post_comment", message: "liked your comment.", resourceId: postId, resourceTargetId: commentId } });
     }
   } else {
     await prisma.postCommentLike.deleteMany({ where: { commentId, userId } });
@@ -938,7 +938,7 @@ export async function createComment(
     await saveModerationCase(tx, { contentType: "comment", contentId: createdComment.id, authorId, content: input.content }, assessment);
 
     if (assessment.status === "published") {
-      await notifyPostMentions(tx, { authorId, postId, content: input.content, mentionTargets, mentionAllConnections: input.mentionAllConnections, message: "mentioned you in a comment." });
+      await notifyPostMentions(tx, { authorId, postId, content: input.content, mentionTargets, mentionAllConnections: input.mentionAllConnections, message: "mentioned you in a comment.", resourceTargetId: createdComment.id });
       const notificationTargets = new Map<string, string>();
       if (parentComment && parentComment.authorId !== authorId) notificationTargets.set(parentComment.authorId, "replied to your comment.");
       if (!parentComment && post.authorId !== authorId) notificationTargets.set(post.authorId, "commented on your post.");
@@ -950,6 +950,7 @@ export async function createComment(
           type: "post_comment",
           message,
           resourceId: postId,
+          resourceTargetId: createdComment.id,
         },
       });
     }

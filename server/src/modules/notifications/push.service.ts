@@ -52,13 +52,14 @@ async function getPreferences(userId: string) {
   });
 }
 
-function notificationLink(type: NotificationType, resourceId: string | null): string {
+function notificationLink(type: NotificationType, resourceId: string | null, resourceTargetId: string | null): string {
   if (type === "message" && resourceId) return `/messages?conversationId=${encodeURIComponent(resourceId)}`;
   if (type === "community_post" && resourceId) return `/communities?communityId=${encodeURIComponent(resourceId)}`;
   if (type === "moderation_report") return "/admin?section=reports";
   if (type === "account_appeal") return "/admin?section=appeals";
   if (type === "content_moderation_case") return "/admin?section=auto_review";
   if (type === "connection_request" || type === "connection_accepted") return "/connections";
+  if ((type === "post_comment" || type === "post_mention") && resourceId && resourceTargetId) return `/posts?commentId=${encodeURIComponent(resourceTargetId)}#post-${encodeURIComponent(resourceId)}`;
   if ((type === "post_like" || type === "post_comment" || type === "post_shared" || type === "post_mention") && resourceId) return `/posts#post-${encodeURIComponent(resourceId)}`;
   return "/posts";
 }
@@ -102,7 +103,7 @@ async function sendPushNotification(notificationId: string, recipientId: string)
   const [notification, preferences, devices] = await Promise.all([
     prisma.notification.findFirst({
       where: { id: notificationId, recipientId },
-      select: { id: true, type: true, message: true, resourceId: true, actor: { select: { profile: { select: { displayName: true } } } } },
+      select: { id: true, type: true, message: true, resourceId: true, resourceTargetId: true, actor: { select: { profile: { select: { displayName: true } } } } },
     }),
     getPreferences(recipientId),
     prisma.notificationDevice.findMany({ where: { userId: recipientId }, select: { id: true, encryptedToken: true } }),
@@ -110,7 +111,7 @@ async function sendPushNotification(notificationId: string, recipientId: string)
   if (!notification || !preferences.pushEnabled || !preferences[pushCategory[notification.type]] || !devices.length) return "skipped";
 
   const actorName = notification.actor.profile?.displayName?.trim();
-  const url = notificationLink(notification.type, notification.resourceId);
+  const url = notificationLink(notification.type, notification.resourceId, notification.resourceTargetId);
   const messaging = getMessaging(firebaseApp);
   const retryableErrors: string[] = [];
   const permanentErrors = new Set([

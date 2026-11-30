@@ -48,6 +48,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Added a profile completion guide that measures saved profile sections and links directly to the next incomplete section without requiring sensitive information.
 - Improved profile pinning so pinned posts appear before recent posts with cursor pagination preserved, and clearly marked the pin in each post card.
 - Expanded global search to include visible portfolio projects and skills, with skill results linking to the existing Discover filter and block/profile visibility checks applied.
+- Comment, reply, and comment-mention notifications now carry the target comment and open its thread directly, including browser push links.
 - Added post link previews with server-side HTTPS, public-address, redirect, response-size, and timeout checks; previews show page metadata in the composer and feed.
   - Added persistent per-member post hiding. Hidden posts leave the feed and can be reviewed and restored from Privacy and safety settings.
 - Added the additive `20261130160000_add_post_comment_controls` migration with a default that keeps existing posts open to comments.

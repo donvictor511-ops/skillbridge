@@ -40,6 +40,7 @@ export function NotificationsPage() {
     else if (notification.type === "account_appeal") navigate(`${paths.admin}?section=appeals`);
     else if (notification.type === "content_moderation_case") navigate(`${paths.admin}?section=auto_review`);
     else if (notification.type === "connection_request" || notification.type === "connection_accepted") navigate(paths.connections);
+    else if (["post_comment", "post_mention"].includes(notification.type) && notification.resourceId && notification.resourceTargetId) navigate(`${paths.posts}?commentId=${encodeURIComponent(notification.resourceTargetId)}#post-${encodeURIComponent(notification.resourceId)}`);
     else if (["post_like", "post_comment", "post_shared", "post_mention"].includes(notification.type) && notification.resourceId) navigate(`${paths.posts}#post-${encodeURIComponent(notification.resourceId)}`);
     else navigate(paths.posts);
   }

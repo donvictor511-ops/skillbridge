@@ -35,6 +35,7 @@ export interface Notification {
   type: NotificationType;
   message: string;
   resourceId: string | null;
+  resourceTargetId: string | null;
   isRead: boolean;
   createdAt: string;
   actor: NotificationActor;

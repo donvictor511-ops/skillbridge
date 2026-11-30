@@ -377,6 +377,7 @@ All routes require an authenticated, onboarded account and use private,
 no-store caching.
 
 - `GET /notifications` lists the caller's notifications.
+- Notifications include `resourceId` for the parent resource and nullable `resourceTargetId` for a focused target. Comment, reply, and comment-mention notifications use the post ID as `resourceId` and the comment ID as `resourceTargetId`, so clients can open the correct discussion.
 - Notification types include `connection_request`, `connection_accepted`,
   `post_like`, `post_comment`, `post_shared`, `community_post`,
   `job_application`, `job_application_update`, `project_proposal`, and

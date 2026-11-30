@@ -64,6 +64,7 @@ function notificationSelectFor(userId: string) {
     type: true,
     message: true,
     resourceId: true,
+    resourceTargetId: true,
     isRead: true,
     createdAt: true,
     actor: {

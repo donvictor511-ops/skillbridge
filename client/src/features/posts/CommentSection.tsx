@@ -26,6 +26,7 @@ import { PostContent } from "./PostContent";
 interface CommentSectionProps {
   postId: string;
   commentsEnabled: boolean;
+  focusCommentId?: string;
 }
 
 const MAX_COMMENT_LENGTH = 2000;
@@ -51,7 +52,7 @@ function formatCommentDate(date: string): string {
   }).format(parsedDate);
 }
 
-export function CommentSection({ postId, commentsEnabled }: CommentSectionProps) {
+export function CommentSection({ postId, commentsEnabled, focusCommentId }: CommentSectionProps) {
   const [content, setContent] = useState("");
   const [replyTarget, setReplyTarget] = useState<PostComment | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -82,6 +83,11 @@ export function CommentSection({ postId, commentsEnabled }: CommentSectionProps)
   const likeMutation = useToggleCommentLike(postId);
 
   const comments = commentsQuery.data ?? [];
+
+  useEffect(() => {
+    if (!focusCommentId || commentsQuery.isPending || commentsQuery.isError) return;
+    document.getElementById(`comment-${focusCommentId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusCommentId, commentsQuery.data, commentsQuery.isPending, commentsQuery.isError]);
   const isBusy = createMutation.isPending || isUploadingMedia;
   const mentionAllQueryTerms = ["all", "everyone", "connections", "friends"];
   const canMentionAllConnections = mentionAllQueryTerms.some((term) =>

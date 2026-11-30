@@ -42,6 +42,7 @@ const reactionOptions: Array<{ key: PostReaction; emoji: string; label: string }
 interface PostCardProps {
   post: Post;
   hiddenMode?: boolean;
+  focusCommentId?: string;
 }
 
 interface PostMediaProps {
@@ -131,7 +132,7 @@ function formatPostDate(date: string): string {
   }).format(parsedDate);
 }
 
-export function PostCard({ post, hiddenMode = false }: PostCardProps) {
+export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [editVisibility, setEditVisibility] = useState<PostVisibility>(post.visibility);
@@ -141,7 +142,7 @@ export function PostCard({ post, hiddenMode = false }: PostCardProps) {
   const [editImagePreviews, setEditImagePreviews] = useState<string[]>([]);
   const [editMediaError, setEditMediaError] = useState<string | null>(null);
   const [isPinned, setIsPinned] = useState(post.isPinned);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(Boolean(focusCommentId));
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const reactionHoldTimer = useRef<number | null>(null);
   const reactionCloseTimer = useRef<number | null>(null);
@@ -152,6 +153,10 @@ export function PostCard({ post, hiddenMode = false }: PostCardProps) {
   const [shareCopied, setShareCopied] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [showConnections, setShowConnections] = useState(false);
+
+  useEffect(() => {
+    if (focusCommentId) setShowComments(true);
+  }, [focusCommentId]);
 
   useEffect(() => {
     function closePostPopovers(event: PointerEvent) {
@@ -657,7 +662,7 @@ export function PostCard({ post, hiddenMode = false }: PostCardProps) {
           {(!isOwner || post.repostOf) ? <button type="button" onClick={() => void handleRepost()} disabled={repostMutation.isPending || undoRepostMutation.isPending} aria-pressed={post.isRepostedByViewer} className={`flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold transition sm:hidden ${post.isRepostedByViewer ? "text-emerald-700" : "text-slate-600 hover:bg-slate-100"}`}><Repeat2 className="h-4 w-4" aria-hidden="true" />{post.isRepostedByViewer ? "Reposted" : "Repost"}</button> : null}
         </div>
 
-        {showComments && <CommentSection postId={post.id} commentsEnabled={post.commentsEnabled} />}
+        {showComments && <CommentSection postId={post.id} commentsEnabled={post.commentsEnabled} focusCommentId={focusCommentId} />}
 
         {(likeMutation.isError || unlikeMutation.isError || reactionMutation.isError) && (
           <p role="alert" className="mt-2 text-sm text-red-600">

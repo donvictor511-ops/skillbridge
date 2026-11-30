@@ -16,6 +16,7 @@ export function PostsFeedPage() {
   const lastScrolledHash = useRef<string | null>(null);
   const [feedScope, setFeedScope] = useState<"all" | "connections">("all");
   const location = useLocation();
+  const commentId = new URLSearchParams(location.search).get("commentId");
   const currentUserQuery = useCurrentUser();
   const postsQuery = usePosts(false, feedScope);
   const {
@@ -108,7 +109,7 @@ export function PostsFeedPage() {
             )}
 
           {posts.map((post) => (
-            <PostCard key={post.id} post={post} />
+            <PostCard key={post.id} post={post} focusCommentId={location.hash === `#post-${post.id}` ? commentId ?? undefined : undefined} />
           ))}
 
           {isFetchingNextPage && (
