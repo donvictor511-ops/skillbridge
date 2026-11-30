@@ -10,6 +10,8 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { getBlockedProfileUsers, getMutedProfileUsers, setProfileUserMuted, unblockProfileUser } from "../../services/profileService";
 import type { PrivacyListUser } from "../../services/profileService";
 import { profileKeys } from "./profileQueries";
+import { PostCard } from "../posts/PostCard";
+import { useHiddenPosts } from "../posts/postsQueries";
 
 export function PrivacySafetySettingsPage() {
   useDocumentTitle("Privacy and safety | SkillBridge");
@@ -37,9 +39,23 @@ export function PrivacySafetySettingsPage() {
     {action.isError ? <p className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">That change could not be saved. Please try again.</p> : null}
     <SafetyList title="Blocked people" description="Blocked people can’t view your profile, message you, or connect with you." icon={<Ban className="h-5 w-5 text-danger" />} query={blocked} empty="You haven’t blocked anyone." buttonLabel="Unblock" kind="blocked" pending={action.isPending} onAction={(userId, kind) => action.mutate({ userId, kind })} />
     <SafetyList title="Muted people" description="Muted people’s posts and reposts are hidden from your feed and post search. They aren’t notified when you mute or unmute them." icon={<Volume2 className="h-5 w-5 text-brand" />} query={muted} empty="You haven’t muted anyone." buttonLabel="Unmute" kind="muted" pending={action.isPending} onAction={(userId, kind) => action.mutate({ userId, kind })} />
+    <HiddenPostsSection />
     <div className="flex items-center gap-2 text-xs text-muted"><ShieldCheck className="h-4 w-4" />Privacy changes apply across your SkillBridge account.</div>
     <Link to={paths.notificationSettings} className="text-sm font-semibold text-brand hover:underline">Manage notification settings</Link>
   </div></main>;
+}
+
+function HiddenPostsSection() {
+  const query = useHiddenPosts();
+  const posts = query.data?.pages.flatMap((page) => page.data) ?? [];
+  return <Card>
+    <div><h2 className="font-semibold text-navy">Hidden posts</h2><p className="mt-1 text-sm text-muted">Posts you hide leave your feed. Restore one here to let it appear again.</p></div>
+    {query.isPending ? <p className="mt-5 text-sm text-muted" aria-live="polite">Loading…</p>
+      : query.isError ? <div className="mt-4 flex items-center gap-3 text-sm text-danger"><span>Couldn’t load hidden posts.</span><Button size="sm" variant="secondary" onClick={() => void query.refetch()}>Try again</Button></div>
+        : posts.length ? <div className="mt-4 space-y-4">{posts.map((post) => <PostCard key={post.id} post={post} hiddenMode />)}</div>
+          : <p className="mt-4 rounded-lg bg-page px-4 py-3 text-sm text-muted">You haven’t hidden any posts.</p>}
+    {query.hasNextPage ? <div className="mt-4 text-center"><Button size="sm" variant="secondary" loading={query.isFetchingNextPage} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>Load more hidden posts</Button></div> : null}
+  </Card>;
 }
 
 function SafetyList({ title, description, icon, query, empty, buttonLabel, kind, pending, onAction }: {

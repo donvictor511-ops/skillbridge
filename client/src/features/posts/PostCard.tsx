@@ -41,6 +41,7 @@ const reactionOptions: Array<{ key: PostReaction; emoji: string; label: string }
 
 interface PostCardProps {
   post: Post;
+  hiddenMode?: boolean;
 }
 
 interface PostMediaProps {
@@ -130,7 +131,7 @@ function formatPostDate(date: string): string {
   }).format(parsedDate);
 }
 
-export function PostCard({ post }: PostCardProps) {
+export function PostCard({ post, hiddenMode = false }: PostCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [editVisibility, setEditVisibility] = useState<PostVisibility>(post.visibility);
@@ -460,6 +461,7 @@ export function PostCard({ post }: PostCardProps) {
               </button>
             </div>
           )}
+          {hiddenMode ? <button type="button" onClick={() => hidePostMutation.mutate({ postId: post.id, hidden: false })} disabled={hidePostMutation.isPending} className="shrink-0 rounded-lg border border-brand/30 px-3 py-1.5 text-sm font-semibold text-brand hover:bg-brand/5 disabled:opacity-50">{hidePostMutation.isPending ? "Restoring…" : "Restore"}</button> : null}
           {!isOwner && currentUserQuery.data?.onboardedAt ? <ContentReportButton postId={post.id} /> : null}
         </div>
 
@@ -623,7 +625,7 @@ export function PostCard({ post }: PostCardProps) {
                   {shareCopied ? <Check className="h-4 w-4 text-success-strong" /> : <Link2 className="h-4 w-4" />}
                   {shareCopied ? "Link copied" : "Copy post link"}
                 </button>
-                {!isOwner ? <button type="button" role="menuitem" onClick={() => { hidePostMutation.mutate(post.id); setShowShareOptions(false); }} disabled={hidePostMutation.isPending} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page disabled:opacity-50">{hidePostMutation.isPending ? "Hiding post…" : "Hide this post"}</button> : null}
+                {hiddenMode ? <button type="button" role="menuitem" onClick={() => { hidePostMutation.mutate({ postId: post.id, hidden: false }); setShowShareOptions(false); }} disabled={hidePostMutation.isPending} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page disabled:opacity-50">{hidePostMutation.isPending ? "Restoring post…" : "Restore to feed"}</button> : !isOwner ? <button type="button" role="menuitem" onClick={() => { hidePostMutation.mutate({ postId: post.id, hidden: true }); setShowShareOptions(false); }} disabled={hidePostMutation.isPending} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page disabled:opacity-50">{hidePostMutation.isPending ? "Hiding post…" : "Hide this post"}</button> : null}
                 <button type="button" role="menuitem" onClick={() => { setShowConnections((value) => !value); setShareError(null); setSharedWithName(null); }} aria-expanded={showConnections} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page">Share with a connection</button>
                 {showConnections && (
                   <div className="max-h-48 space-y-1 overflow-y-auto border-y border-line py-2" aria-label="Accepted connections">
@@ -656,7 +658,7 @@ export function PostCard({ post }: PostCardProps) {
           </p>
         )}
         {bookmarkMutation.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Could not update your saved posts. Please try again.</p> : null}
-        {hidePostMutation.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Could not hide this post. Please try again.</p> : null}
+        {hidePostMutation.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Could not {hiddenMode ? "restore" : "hide"} this post. Please try again.</p> : null}
 
         {repostError ? <p role="alert" className="mt-2 text-sm text-red-600">{repostError}</p> : null}
 

@@ -15,6 +15,7 @@ import {
   deletePost,
   getComments,
   getPosts,
+  getHiddenPosts,
   getPostDrafts,
   likePost,
   unlikePost,
@@ -44,6 +45,7 @@ import type {
 export const postKeys = {
   all: ["posts"] as const,
   feed: () => [...postKeys.all, "feed"] as const,
+  hidden: () => [...postKeys.all, "hidden"] as const,
   comments: (postId: string) => [...postKeys.all, "comments", postId] as const,
   drafts: () => [...postKeys.all, "drafts"] as const,
 };
@@ -83,6 +85,17 @@ export function usePosts(bookmarksOnly = false, scope: "all" | "connections" = "
   });
 }
 
+export function useHiddenPosts() {
+  return useInfiniteQuery({
+    queryKey: postKeys.hidden(),
+    queryFn: ({ pageParam }) => getHiddenPosts(pageParam, 20),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    retry: false,
+    staleTime: 15_000,
+  });
+}
+
 export function useTogglePostBookmark() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -99,8 +112,11 @@ export function useTogglePostBookmark() {
 export function useHidePost() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (postId: string) => setPostHidden(postId, true),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.feed() }),
+    mutationFn: ({ postId, hidden }: { postId: string; hidden: boolean }) => setPostHidden(postId, hidden),
+    onSuccess: async () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: postKeys.feed() }),
+      queryClient.invalidateQueries({ queryKey: postKeys.hidden() }),
+    ]),
   });
 }
 

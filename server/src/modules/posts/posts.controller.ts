@@ -32,6 +32,7 @@ import {
   reportPost as reportPostService,
   listProfilePosts as listProfilePostsService,
   listBookmarkedPosts as listBookmarkedPostsService,
+  listHiddenPosts as listHiddenPostsService,
   reactToPost as reactToPostService,
   toggleCommentLike as toggleCommentLikeService,
   savePostBookmark as savePostBookmarkService,
@@ -107,6 +108,11 @@ export async function getProfilePosts(req: Request, res: Response): Promise<void
 export async function getBookmarkedPosts(req: Request, res: Response): Promise<void> {
   const user = getAuthenticatedUser(req);
   res.status(200).json(await listBookmarkedPostsService(user, postFeedQuerySchema.parse(req.query)));
+}
+
+export async function getHiddenPosts(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  res.status(200).json(await listHiddenPostsService(user, postFeedQuerySchema.parse(req.query)));
 }
 
 export async function savePostBookmark(req: Request, res: Response): Promise<void> {

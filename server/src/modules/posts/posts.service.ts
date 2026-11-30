@@ -241,7 +241,11 @@ export async function listPosts(
   viewer: AuthUser | undefined,
   query: PostFeedQuery,
   bookmarksOnly = false,
+  hiddenOnly = false,
 ) {
+  if (hiddenOnly && !viewer) {
+    throw new AppError(401, "LOGIN_REQUIRED", "Log in to view your hidden posts.");
+  }
   if (query.scope === "connections" && !viewer) {
     throw new AppError(401, "LOGIN_REQUIRED", "Log in to view your connections feed.");
   }
@@ -262,7 +266,7 @@ export async function listPosts(
       { moderationStatus: "published" },
       visiblePostWhere(viewer?.id),
       ...(viewer ? [{ author: { is: { mutesReceived: { none: { muterId: viewer.id } } } } }] : []),
-      ...(viewer ? [{ hiddenBy: { none: { userId: viewer.id } } }] : []),
+      ...(viewer && !hiddenOnly ? [{ hiddenBy: { none: { userId: viewer.id } } }] : []),
     ],
   };
   const feedVisibilityWhere: Prisma.PostWhereInput = {
@@ -270,7 +274,7 @@ export async function listPosts(
       visibilityWhere,
       ...(networkAuthorWhere ? [networkAuthorWhere] : []),
       ...(viewer ? [{ author: { is: { mutesReceived: { none: { muterId: viewer.id } } } } }] : []),
-      ...(viewer ? [{ hiddenBy: { none: { userId: viewer.id } } }] : []),
+      ...(viewer ? [{ hiddenBy: hiddenOnly ? { some: { userId: viewer.id } } : { none: { userId: viewer.id } } }] : []),
       { OR: [{ repostOfId: null }, { repostOf: { is: sourceVisibilityWhere } }] },
       ...(bookmarksOnly && viewer ? [{ bookmarks: { some: { userId: viewer.id } } }] : []),
     ],
@@ -372,6 +376,10 @@ export async function listPosts(
 
 export async function listBookmarkedPosts(viewer: AuthUser, query: PostFeedQuery) {
   return listPosts(viewer, query, true);
+}
+
+export async function listHiddenPosts(viewer: AuthUser, query: PostFeedQuery) {
+  return listPosts(viewer, query, false, true);
 }
 
 export async function savePostBookmark(userId: string, postId: string) {

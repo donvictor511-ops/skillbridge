@@ -65,6 +65,11 @@ export async function getPosts(
   return response.data;
 }
 
+export async function getHiddenPosts(cursor?: string, limit = 20): Promise<PostsFeedResponse> {
+  const response = await apiClient.get<PostsFeedResponse>("/posts/hidden", { params: { cursor, limit } });
+  return response.data;
+}
+
 export async function setPostBookmark(postId: string, save: boolean): Promise<{ isBookmarked: boolean }> {
   const response = await apiClient.request<{ data: { isBookmarked: boolean } }>({
     method: save ? "PUT" : "DELETE",

@@ -21,6 +21,7 @@ import {
   likeComment,
   unlikeComment,
   getBookmarkedPosts,
+  getHiddenPosts,
   savePostBookmark,
   removePostBookmark,
   getPostDrafts,
@@ -49,6 +50,7 @@ postsRouter.use((_req, res, next) => {
 postsRouter.get("/", optionalAuth, getPosts);
 postsRouter.get("/by-author/:userId", optionalAuth, getProfilePosts);
 postsRouter.get("/bookmarks", requireAuth, getBookmarkedPosts);
+postsRouter.get("/hidden", requireAuth, getHiddenPosts);
 
 // All remaining Posts endpoints require authentication.
 postsRouter.use(requireAuth);
