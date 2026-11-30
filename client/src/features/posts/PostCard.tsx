@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Share2, Link2, Check, Repeat2, MessageCircle, Bookmark, ThumbsUp, X, ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import { Share2, Link2, Check, Repeat2, MessageCircle, Bookmark, ThumbsUp, X, ChevronLeft, ChevronRight, Maximize2, Pin } from "lucide-react";
 
 import { paths, profilePath } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
@@ -421,6 +421,12 @@ export function PostCard({ post, hiddenMode = false }: PostCardProps) {
               {post.visibility === "connections" ? <span>Connections</span> : null}
               {post.visibility === "private" ? <span>Only me</span> : null}
             </div>
+            {post.isPinned ? (
+              <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-blue-700">
+                <Pin className="h-3 w-3" aria-hidden="true" />
+                Pinned to profile
+              </p>
+            ) : null}
           </div>
 
           {!isOwner && currentUserQuery.data?.onboardedAt ? (

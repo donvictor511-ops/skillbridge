@@ -22,7 +22,7 @@ export function ProfilePostsSection({ userId }: { userId: string }): ReactElemen
   }
 
   return <section aria-labelledby="profile-posts-heading" className="space-y-4">
-    <Card><div className="flex items-center justify-between gap-3"><div><h2 id="profile-posts-heading" className="text-xl font-bold text-navy">Posts</h2><p className="mt-1 text-sm text-muted">Recent public posts from this member.</p></div><MessageSquareText className="h-5 w-5 text-brand" aria-hidden="true" /></div></Card>
+    <Card><div className="flex items-center justify-between gap-3"><div><h2 id="profile-posts-heading" className="text-xl font-bold text-navy">Posts</h2><p className="mt-1 text-sm text-muted">Pinned posts appear first, followed by posts shared with you.</p></div><MessageSquareText className="h-5 w-5 text-brand" aria-hidden="true" /></div></Card>
     {query.isPending ? <Card className="flex justify-center py-10"><Spinner label="Loading profile posts" /></Card> : null}
     {query.isError ? <ErrorMessage title="Couldn’t load posts" message="Please try again." onRetry={() => void query.refetch()} /> : null}
     {query.isSuccess && posts.length === 0 ? <Card><EmptyState icon={MessageSquareText} title="No posts yet" description="Posts this member shares will appear here." /></Card> : null}

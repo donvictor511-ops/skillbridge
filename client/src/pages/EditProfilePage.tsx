@@ -1,5 +1,7 @@
 import type { ReactElement } from "react";
 import { Link } from "react-router";
+import { useEffect } from "react";
+import { useLocation } from "react-router";
 import { paths } from "../app/paths";
 import { ErrorMessage, getButtonClasses } from "../components/ui";
 import { BasicsForm } from "../features/profiles/edit/BasicsForm";
@@ -15,6 +17,13 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 export default function EditProfilePage(): ReactElement {
   const profileQuery = useMyProfile();
+  const location = useLocation();
+
+  useEffect(() => {
+    const sectionId = location.hash.slice(1);
+    if (!sectionId || !profileQuery.data) return;
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [location.hash, profileQuery.data]);
 
   useDocumentTitle("Edit profile | SkillBridge");
 
@@ -68,15 +77,17 @@ export default function EditProfilePage(): ReactElement {
 
         {profileQuery.data ? (
           <div className="space-y-6">
-            <BasicsForm profile={profileQuery.data} />
+            <div id="basics" className="scroll-mt-24"><BasicsForm profile={profileQuery.data} /></div>
             <ProfilePreferencesForm profile={profileQuery.data} />
-            <SkillsEditor profile={profileQuery.data} />
-            <ExperienceManager experiences={profileQuery.data.experiences} />
-            <EducationManager education={profileQuery.data.education} />
-            <ProjectsManager
-              projects={profileQuery.data.projects}
-              skills={profileQuery.data.skills}
-            />
+            <div id="skills" className="scroll-mt-24"><SkillsEditor profile={profileQuery.data} /></div>
+            <div id="experience" className="scroll-mt-24"><ExperienceManager experiences={profileQuery.data.experiences} /></div>
+            <div id="education" className="scroll-mt-24"><EducationManager education={profileQuery.data.education} /></div>
+            <div id="projects" className="scroll-mt-24">
+              <ProjectsManager
+                projects={profileQuery.data.projects}
+                skills={profileQuery.data.skills}
+              />
+            </div>
             {profileQuery.data.accountTypes.includes("client") ? (
               <BusinessForm business={profileQuery.data.business} />
             ) : null}

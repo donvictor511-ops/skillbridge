@@ -429,15 +429,27 @@ export async function listProfilePosts(authorId: string, viewer: AuthUser | unde
     const blocked = await prisma.userBlock.findFirst({ where: { OR: [{ blockerId: viewer.id, blockedId: authorId }, { blockerId: authorId, blockedId: viewer.id }] }, select: { blockerId: true } });
     if (blocked) throw new AppError(404, "PROFILE_NOT_FOUND", "Profile not found.");
   }
-  let cursorDate: Date | undefined;
+  let cursorWhere: Prisma.PostWhereInput = {};
   if (query.cursor) {
-    const cursorPost = await prisma.post.findFirst({ where: { AND: [visiblePostWhere(viewer?.id), { id: query.cursor, authorId, moderationStatus: "published", repostOfId: null }] }, select: { id: true, createdAt: true } });
+    const cursorPost = await prisma.post.findFirst({ where: { AND: [visiblePostWhere(viewer?.id), { id: query.cursor, authorId, moderationStatus: "published", repostOfId: null }] }, select: { id: true, createdAt: true, pinnedAt: true } });
     if (!cursorPost) throw postNotFound();
-    cursorDate = cursorPost.createdAt;
+    const olderByDate = [
+      { createdAt: { lt: cursorPost.createdAt } },
+      { createdAt: cursorPost.createdAt, id: { lt: cursorPost.id } },
+    ];
+    cursorWhere = cursorPost.pinnedAt
+      ? {
+          OR: [
+            { pinnedAt: { lt: cursorPost.pinnedAt } },
+            { pinnedAt: null },
+            { pinnedAt: cursorPost.pinnedAt, OR: olderByDate },
+          ],
+        }
+      : { pinnedAt: null, OR: olderByDate };
   }
   const posts = await prisma.post.findMany({
-    where: { AND: [visiblePostWhere(viewer?.id), { authorId, moderationStatus: "published", repostOfId: null, ...(cursorDate ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: query.cursor! } }] } : {}) }] },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: query.limit + 1, select: postSelect,
+    where: { AND: [visiblePostWhere(viewer?.id), { authorId, moderationStatus: "published", repostOfId: null }, cursorWhere] },
+    orderBy: [{ pinnedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }], take: query.limit + 1, select: postSelect,
   });
   const hasMore = posts.length > query.limit;
   const page = posts.slice(0, query.limit);

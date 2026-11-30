@@ -4,6 +4,7 @@ import { Eye, Pencil } from "lucide-react";
 import { paths } from "../app/paths";
 import { ErrorMessage, getButtonClasses } from "../components/ui";
 import { useMyProfile } from "../features/profiles/profileQueries";
+import { ProfileCompletionCard } from "../features/profiles/ProfileCompletionCard";
 import { ProfileSkeleton } from "../features/profiles/ProfileStates";
 import { ProfileView } from "../features/profiles/ProfileView";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -53,6 +54,9 @@ export default function MyProfilePage(): ReactElement {
               <Pencil className="h-4 w-4" aria-hidden="true" />
               Edit profile
             </Link>
+          </div>
+          <div className="mb-6">
+            <ProfileCompletionCard profile={profileQuery.data} />
           </div>
           <ProfileView
             profile={profileQuery.data}
