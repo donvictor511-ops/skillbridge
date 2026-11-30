@@ -25,6 +25,7 @@ import { PostContent } from "./PostContent";
 
 interface CommentSectionProps {
   postId: string;
+  commentsEnabled: boolean;
 }
 
 const MAX_COMMENT_LENGTH = 2000;
@@ -49,7 +50,7 @@ function formatCommentDate(date: string): string {
   }).format(parsedDate);
 }
 
-export function CommentSection({ postId }: CommentSectionProps) {
+export function CommentSection({ postId, commentsEnabled }: CommentSectionProps) {
   const [content, setContent] = useState("");
   const [replyTarget, setReplyTarget] = useState<PostComment | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -415,7 +416,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
             </div>
             <div className="flex items-center gap-4 px-2 pt-1">
               <button type="button" onClick={() => likeMutation.mutate({ commentId: comment.id, liked: !comment.isLikedByViewer })} disabled={!currentUserQuery.data?.onboardedAt || likeMutation.isPending} aria-pressed={comment.isLikedByViewer} className={`text-xs font-semibold hover:underline disabled:opacity-50 ${comment.isLikedByViewer ? "text-blue-700" : "text-slate-500"}`}>{comment.isLikedByViewer ? "Liked" : "Like"}{comment.likesCount > 0 ? ` · ${comment.likesCount}` : ""}</button>
-              {currentUserQuery.data?.onboardedAt ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
+              {commentsEnabled && currentUserQuery.data?.onboardedAt ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
               {likeMutation.isError ? <span role="alert" className="text-xs text-red-600">Could not update reaction.</span> : null}
               {deleteMutation.isError ? <span role="alert" className="text-xs text-red-600">Unable to delete this comment. Please try again.</span> : null}
             </div>
@@ -433,6 +434,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
       className="mt-4 space-y-4 border-t border-slate-100 pt-4"
     >
       <div className="space-y-4">
+        {!commentsEnabled ? <p className="rounded-lg bg-page px-3 py-2 text-sm text-muted">Comments are turned off for this post. You can still read the discussion.</p> : null}
         {commentsQuery.isPending && (
           <p className="text-sm text-slate-500">Loading comments...</p>
         )}
@@ -450,7 +452,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
           </div>
         )}
 
-        {commentsQuery.isSuccess && comments.length === 0 && (
+        {commentsQuery.isSuccess && comments.length === 0 && commentsEnabled && (
           <p className="text-sm text-slate-500">
             No comments yet. Be the first to comment.
           </p>
@@ -458,7 +460,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
 
         {(commentsByParent.get(null) ?? []).map((comment) => renderComment(comment))}
       </div>
-      {replyTarget ? null : renderComposer()}
+      {commentsEnabled && !replyTarget ? renderComposer() : null}
     </section>
   );
 }

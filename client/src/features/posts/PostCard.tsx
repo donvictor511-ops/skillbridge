@@ -87,6 +87,7 @@ export function PostCard({ post }: PostCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [editVisibility, setEditVisibility] = useState<PostVisibility>(post.visibility);
+  const [editCommentsEnabled, setEditCommentsEnabled] = useState(post.commentsEnabled);
   const [editImageUrls, setEditImageUrls] = useState<string[]>(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
   const [editImageFiles, setEditImageFiles] = useState<File[]>([]);
   const [editImagePreviews, setEditImagePreviews] = useState<string[]>([]);
@@ -265,7 +266,7 @@ export function PostCard({ post }: PostCardProps) {
       const uploadedImages = await Promise.all(editImageFiles.map(uploadPostMedia));
       await updateMutation.mutateAsync({
         postId: post.id,
-        input: { content: trimmedContent, visibility: editVisibility, ...(post.videoUrl ? {} : { imageUrls: [...editImageUrls, ...uploadedImages.map(({ mediaUrl }) => mediaUrl)] }) },
+        input: { content: trimmedContent, visibility: editVisibility, commentsEnabled: editCommentsEnabled, ...(post.videoUrl ? {} : { imageUrls: [...editImageUrls, ...uploadedImages.map(({ mediaUrl }) => mediaUrl)] }) },
       });
 
       editImagePreviews.forEach((url) => URL.revokeObjectURL(url));
@@ -301,6 +302,7 @@ export function PostCard({ post }: PostCardProps) {
   function cancelEditing() {
     setEditContent(post.content);
     setEditVisibility(post.visibility);
+    setEditCommentsEnabled(post.commentsEnabled);
     editImagePreviews.forEach((url) => URL.revokeObjectURL(url));
     setEditImageUrls(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
     setEditImageFiles([]);
@@ -388,6 +390,7 @@ export function PostCard({ post }: PostCardProps) {
                   onClick={() => {
                     setEditContent(post.content);
                     setEditVisibility(post.visibility);
+                    setEditCommentsEnabled(post.commentsEnabled);
                     setEditImageUrls(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
                     setEditImageFiles([]);
                     setEditImagePreviews([]);
@@ -434,6 +437,11 @@ export function PostCard({ post }: PostCardProps) {
                   <option value="connections">My connections</option>
                   <option value="private">Only me</option>
                 </select>
+              </label>
+
+              <label className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm text-ink">
+                <input type="checkbox" checked={editCommentsEnabled} onChange={(event) => setEditCommentsEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
+                <span><span className="block font-medium">Allow comments</span><span className="mt-0.5 block text-xs text-muted">When off, people can still read existing comments but cannot add comments or replies.</span></span>
               </label>
 
               {!post.videoUrl ? <div className="space-y-2">
@@ -505,9 +513,10 @@ export function PostCard({ post }: PostCardProps) {
             {post.reactionsCount === 0 ? <span>Be the first to react</span> : <span>{post.reactionsCount} {post.reactionsCount === 1 ? "reaction" : "reactions"}</span>}
           </div>
 
-          <span className="text-sm text-slate-500">
+          <span className="flex items-center gap-2 text-sm text-slate-500">
             {post.commentsCount}{" "}
             {post.commentsCount === 1 ? "comment" : "comments"}
+            {!post.commentsEnabled ? <span className="rounded-full bg-page px-2 py-0.5 text-xs text-muted">Off</span> : null}
           </span>
         </div>
 
@@ -588,7 +597,7 @@ export function PostCard({ post }: PostCardProps) {
           {(!isOwner || post.repostOf) ? <button type="button" onClick={() => void handleRepost()} disabled={repostMutation.isPending || undoRepostMutation.isPending} aria-pressed={post.isRepostedByViewer} className={`flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold transition sm:hidden ${post.isRepostedByViewer ? "text-emerald-700" : "text-slate-600 hover:bg-slate-100"}`}><Repeat2 className="h-4 w-4" aria-hidden="true" />{post.isRepostedByViewer ? "Reposted" : "Repost"}</button> : null}
         </div>
 
-        {showComments && <CommentSection postId={post.id} />}
+        {showComments && <CommentSection postId={post.id} commentsEnabled={post.commentsEnabled} />}
 
         {(likeMutation.isError || unlikeMutation.isError || reactionMutation.isError) && (
           <p role="alert" className="mt-2 text-sm text-red-600">

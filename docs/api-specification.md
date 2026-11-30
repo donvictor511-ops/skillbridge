@@ -267,9 +267,11 @@ removes access. Post-changing routes require an authenticated, onboarded account
 
 - `GET /posts?limit=20&cursor=<post-id>` returns `{ data: Post[], nextCursor }`.
 - `POST /posts` creates a post. Body: `content` (1-3000), optional `visibility`
-  (`public`, `connections`, or `private`), and optional `imageUrl` or `videoUrl`
-  (HTTPS URL, at most one). `PATCH /posts/:postId` edits the caller's post and
-  audience; `DELETE /posts/:postId` removes it.
+  (`public`, `connections`, or `private`), `commentsEnabled` (defaults to `true`),
+  and optional `imageUrl` or `videoUrl` (HTTPS URL, at most one). `PATCH
+  /posts/:postId` edits the caller's post, audience, and comment setting;
+  `DELETE /posts/:postId` removes it. When comments are disabled, existing
+  comments remain readable but the API rejects new comments and replies.
 - `GET /posts/drafts` lists the caller's drafts. `POST /posts/drafts` creates
   one; `PATCH` and `DELETE /posts/drafts/:draftId` update or remove it.
   `POST /posts/drafts/:draftId/publish` atomically publishes and removes the

@@ -19,6 +19,7 @@ export interface Post {
   content: string;
   mentions: PostMention[];
   visibility: PostVisibility;
+  commentsEnabled: boolean;
   isPinned: boolean;
   imageUrl: string | null;
   imageUrls: string[];
@@ -104,6 +105,7 @@ export interface CreatePostInput {
 export interface UpdatePostInput {
   content?: string;
   visibility?: PostVisibility;
+  commentsEnabled?: boolean;
   imageUrl?: string | null;
   imageUrls?: string[];
   videoUrl?: string | null;

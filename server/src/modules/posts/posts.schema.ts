@@ -45,6 +45,7 @@ export const createPostSchema = z.object({
   content: z.string().trim().max(3000).default(""),
   mentionUserIds: mentionUserIdsSchema,
   visibility: z.enum(["public", "connections", "private"]).default("public"),
+  commentsEnabled: z.boolean().default(true),
   imageUrl: mediaUrlSchema,
   imageUrls: imageUrlsSchema,
   videoUrl: mediaUrlSchema,
@@ -58,6 +59,7 @@ export const updatePostSchema = z
   .object({
     content: z.string().trim().min(1).max(3000).optional(),
     visibility: z.enum(["public", "connections", "private"]).optional(),
+    commentsEnabled: z.boolean().optional(),
     imageUrl: mediaUrlSchema,
     imageUrls: imageUrlsSchema,
     videoUrl: mediaUrlSchema,
@@ -69,6 +71,7 @@ export const updatePostSchema = z
     (data) =>
       data.content !== undefined ||
       data.visibility !== undefined ||
+      data.commentsEnabled !== undefined ||
       data.imageUrl !== undefined ||
       data.imageUrls !== undefined ||
       data.videoUrl !== undefined,

@@ -39,6 +39,13 @@ original selected target cannot be reliably reconstructed from text alone.
 Apply this migration from `server/` with `npm run db:deploy` when the change is
 ready to deploy.
 
+## Post comment controls (2026-11-30)
+
+The additive migration `20261130160000_add_post_comment_controls` adds
+`posts.comments_enabled`, defaulting existing and new posts to `true`. Post
+authors can turn off new comments and replies while keeping the existing
+discussion readable.
+
 ## users
 
 | Column        | Type      | Rules                                  |

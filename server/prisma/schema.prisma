@@ -838,6 +838,7 @@ model Post {
   repostOfId String?  @map("repost_of_id") @db.Uuid
   content    String   @db.VarChar(3000)
   visibility PostVisibility @default(public)
+  commentsEnabled Boolean @default(true) @map("comments_enabled")
   moderationStatus ContentReviewStatus @default(published) @map("moderation_status")
   pinnedAt DateTime? @map("pinned_at")
   imageUrl   String?  @map("image_url") @db.VarChar(2048)

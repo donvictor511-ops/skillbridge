@@ -32,6 +32,7 @@ const postSelect = {
   id: true,
   content: true,
   visibility: true,
+  commentsEnabled: true,
   pinnedAt: true,
   moderationStatus: true,
   imageUrl: true,
@@ -170,7 +171,7 @@ async function findAccessiblePost(
         },
       ],
     },
-    select: { id: true, authorId: true, repostOfId: true },
+    select: { id: true, authorId: true, repostOfId: true, commentsEnabled: true },
   });
 
   if (!post) {
@@ -231,6 +232,7 @@ function formatPost(
     isRepostedByViewer,
     isBookmarkedByViewer,
     visibility: post.visibility,
+    commentsEnabled: post.commentsEnabled,
     isPinned: Boolean(post.pinnedAt),
   };
 }
@@ -419,6 +421,7 @@ export async function createPost(authorId: string, input: CreatePostInput) {
         authorId,
         content: input.content,
         visibility: input.visibility,
+        commentsEnabled: input.commentsEnabled,
         imageUrl: input.imageUrl ?? null,
         imageUrls: input.imageUrls ?? (input.imageUrl ? [input.imageUrl] : []),
         videoUrl: input.videoUrl ?? null,
@@ -586,6 +589,7 @@ export async function updatePost(
     data: {
       ...(input.content !== undefined ? { content: input.content } : {}),
       ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
+      ...(input.commentsEnabled !== undefined ? { commentsEnabled: input.commentsEnabled } : {}),
       ...(input.imageUrls !== undefined
         ? { imageUrls: input.imageUrls, imageUrl: input.imageUrls[0] ?? null }
         : input.imageUrl !== undefined
@@ -829,6 +833,9 @@ export async function createComment(
   input: CreateCommentInput,
 ) {
   const post = await findAccessiblePost(postId, { id: authorId });
+  if (!post.commentsEnabled) {
+    throw new AppError(403, "POST_COMMENTS_DISABLED", "Comments are turned off for this post.");
+  }
   let parentComment: { id: string; authorId: string; parentCommentId: string | null } | null = null;
   if (input.parentCommentId) {
     parentComment = await prisma.postComment.findFirst({ where: { id: input.parentCommentId, postId, moderationStatus: "published" }, select: { id: true, authorId: true, parentCommentId: true } });
