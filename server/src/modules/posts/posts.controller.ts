@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { AppError } from "../../utils/appError";
 import {
@@ -44,8 +44,24 @@ import {
   setPostPinned as setPostPinnedService,
 } from "./posts.service";
 import type { AuthUser } from "../auth/auth.types";
-import { postLinkPreviewSchema } from "./posts.schema";
+import { postLinkPreviewQuerySchema } from "./posts.schema";
 import { getPostLinkPreview as getPostLinkPreviewService } from "./linkPreview.service";
+import { createFixedWindowLimiter } from "../../middleware/rateLimit";
+
+const postLinkPreviewLimiter = createFixedWindowLimiter({ limit: 120, windowMs: 60_000 });
+
+export function limitPostLinkPreview(req: Request, res: Response, next: NextFunction): void {
+  const result = postLinkPreviewLimiter.consume(`user:${req.user?.id ?? req.ip ?? "unknown"}`);
+  res.setHeader("RateLimit-Limit", 120);
+  res.setHeader("RateLimit-Remaining", result.remaining);
+  res.setHeader("RateLimit-Reset", Math.ceil(result.resetAt / 1000));
+  if (!result.allowed) {
+    res.setHeader("Retry-After", result.retryAfterSeconds);
+    res.status(429).json({ error: { code: "RATE_LIMITED", message: "You are requesting link previews too quickly. Please wait and try again." } });
+    return;
+  }
+  next();
+}
 
 function getAuthenticatedUser(req: Request): AuthUser {
   if (!req.user) {
@@ -69,7 +85,7 @@ function getAuthenticatedUser(req: Request): AuthUser {
 
 export async function getPostLinkPreview(req: Request, res: Response): Promise<void> {
   getAuthenticatedUser(req);
-  const { url } = postLinkPreviewSchema.parse(req.body);
+  const { url } = postLinkPreviewQuerySchema.parse(req.query);
   res.status(200).json({ data: await getPostLinkPreviewService(url) });
 }
 

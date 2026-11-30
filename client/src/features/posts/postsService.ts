@@ -28,7 +28,7 @@ export interface PostLinkPreviewData {
 }
 
 export async function getPostLinkPreview(url: string, signal?: AbortSignal): Promise<PostLinkPreviewData> {
-  const response = await apiClient.post<{ data: PostLinkPreviewData }>("/posts/link-preview", { url }, { signal });
+  const response = await apiClient.get<{ data: PostLinkPreviewData }>("/posts/link-preview", { params: { url }, signal });
   return response.data.data;
 }
 

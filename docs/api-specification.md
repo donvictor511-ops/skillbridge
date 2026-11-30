@@ -266,7 +266,7 @@ visibility both allow public access. Posts can be public, connections-only
 removes access. Post-changing routes require an authenticated, onboarded account.
 
 - `GET /posts?limit=20&cursor=<post-id>&scope=all|connections` returns `{ data: Post[], nextCursor }`. `scope` defaults to `all`; `connections` requires login and shows the caller's and accepted connections' posts.
-- `POST /posts/link-preview` accepts `{ "url": "https://…" }` for an authenticated member and returns bounded title, description, and site-name metadata for a public HTTPS page. Redirect destinations and resolved addresses are checked server-side.
+- `GET /posts/link-preview?url=https://…` returns bounded title, description, and site-name metadata for an authenticated member. It has a separate per-account rate limit and checks HTTPS URLs, redirect destinations, and resolved addresses server-side.
 - `POST /posts` creates a post. Body: `content` (1-3000), optional `visibility`
   (`public`, `connections`, or `private`), `commentsEnabled` (defaults to `true`),
   and optional `imageUrl` or `videoUrl` (HTTPS URL, at most one). `PATCH

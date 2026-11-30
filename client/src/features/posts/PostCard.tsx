@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Share2, Link2, Check, Repeat2, MessageCircle, Bookmark, ThumbsUp } from "lucide-react";
+import { Share2, Link2, Check, Repeat2, MessageCircle, Bookmark, ThumbsUp, X, ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 
 import { paths, profilePath } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
@@ -51,21 +51,66 @@ interface PostMediaProps {
 
 function PostMedia({ imageUrls = [], imageUrl, videoUrl, label }: PostMediaProps) {
   const images = imageUrls.length ? imageUrls : imageUrl ? [imageUrl] : [];
+  const [expandedMedia, setExpandedMedia] = useState<number | "video" | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (expandedMedia === null) {
+      triggerButtonRef.current?.focus();
+      return;
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setExpandedMedia(null);
+      } else if (event.key === "ArrowRight" && typeof expandedMedia === "number" && images.length > 1) {
+        setExpandedMedia((index) => typeof index !== "number" ? index : (index + 1) % images.length);
+      } else if (event.key === "ArrowLeft" && typeof expandedMedia === "number" && images.length > 1) {
+        setExpandedMedia((index) => typeof index !== "number" ? index : (index - 1 + images.length) % images.length);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [expandedMedia, images.length]);
+
+  function closeViewer() {
+    setExpandedMedia(null);
+  }
 
   return (
     <>
       {images.length > 0 ? (
         <div className={`mt-4 grid gap-2 overflow-hidden rounded-xl ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
           {images.map((url, index) => (
-            <img key={`${url}-${index}`} src={url} alt={`${label} attachment ${index + 1}`} loading="lazy" className="max-h-[480px] min-h-0 w-full rounded-xl border border-slate-100 object-cover" />
+            <button key={`${url}-${index}`} type="button" onClick={(event) => { triggerButtonRef.current = event.currentTarget; setExpandedMedia(index); }} aria-label={`Expand ${label.toLowerCase()} image ${index + 1}`} className="group relative block min-w-0 cursor-zoom-in overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <img src={url} alt={`${label} attachment ${index + 1}`} loading="lazy" className="max-h-[480px] min-h-0 w-full rounded-xl border border-slate-100 object-cover transition duration-200 group-hover:brightness-95" />
+              <span className="sr-only">Open image in larger viewer</span>
+            </button>
           ))}
         </div>
       ) : null}
       {videoUrl ? (
-        <video controls preload="metadata" playsInline className="mt-4 max-h-[480px] w-full rounded-xl border border-slate-100 bg-black">
-          <source src={videoUrl} />
-          Your browser does not support video playback.
-        </video>
+        <div className="group/video relative mt-4">
+          <video controls preload="metadata" playsInline className="max-h-[480px] w-full rounded-xl border border-slate-100 bg-black">
+            <source src={videoUrl} />
+            Your browser does not support video playback.
+          </video>
+          <button type="button" onClick={(event) => { triggerButtonRef.current = event.currentTarget; setExpandedMedia("video"); }} aria-label={`Expand ${label.toLowerCase()} video`} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-lg bg-black/65 text-white opacity-100 transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white sm:opacity-0 sm:group-hover/video:opacity-100"><Maximize2 className="h-4 w-4" /></button>
+        </div>
+      ) : null}
+      {expandedMedia !== null ? (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label={`Expanded ${label.toLowerCase()} ${expandedMedia === "video" ? "video" : "images"}`} onMouseDown={(event) => { if (event.target === event.currentTarget) closeViewer(); }}>
+          <button ref={closeButtonRef} type="button" onClick={closeViewer} aria-label="Close media viewer" className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"><X className="h-5 w-5" /></button>
+          {typeof expandedMedia === "number" && images.length > 1 ? <button type="button" onClick={() => setExpandedMedia((expandedMedia - 1 + images.length) % images.length)} aria-label="Previous image" className="absolute left-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25 sm:left-6"><ChevronLeft className="h-6 w-6" /></button> : null}
+          {expandedMedia === "video" && videoUrl ? <video src={videoUrl} controls autoPlay playsInline className="max-h-[90vh] max-w-[95vw] rounded-lg bg-black" /> : typeof expandedMedia === "number" ? <img src={images[expandedMedia]} alt={`${label} attachment ${expandedMedia + 1}`} className="max-h-[90vh] max-w-[95vw] object-contain" /> : null}
+          {typeof expandedMedia === "number" && images.length > 1 ? <><button type="button" onClick={() => setExpandedMedia((expandedMedia + 1) % images.length)} aria-label="Next image" className="absolute right-3 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25 sm:right-6"><ChevronRight className="h-6 w-6" /></button><p className="absolute bottom-4 text-sm text-white/80" aria-live="polite">{expandedMedia + 1} of {images.length}</p></> : null}
+        </div>
       ) : null}
     </>
   );
