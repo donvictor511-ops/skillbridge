@@ -36,6 +36,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Added a weekly trending-hashtag panel to Discover, ranked by distinct public posts and filtered through post visibility, blocks, and mutes.
 - Added author-controlled post comments: authors can turn off new comments and replies while leaving the discussion readable; the API enforces the setting.
 - Limited comment reply nesting to three levels in the interface and enforced the same depth limit in the API.
+- Added published repost counts to post feed cards, including profile feeds and repost cards.
 - Added post link previews with server-side HTTPS, public-address, redirect, response-size, and timeout checks; previews show page metadata in the composer and feed.
   - Added persistent per-member post hiding. Hidden posts leave the feed and can be reviewed and restored from Privacy and safety settings.
 - Added the additive `20261130160000_add_post_comment_controls` migration with a default that keeps existing posts open to comments.

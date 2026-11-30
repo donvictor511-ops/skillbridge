@@ -54,12 +54,14 @@ const postSelect = {
       videoUrl: true,
       author: { select: postAuthorSelect },
       mentions: { select: { userId: true, displayName: true } },
+      _count: { select: { reposts: { where: { moderationStatus: "published" } } } },
     },
   },
   _count: {
     select: {
       likes: true,
       comments: { where: { moderationStatus: "published" } },
+      reposts: { where: { moderationStatus: "published" } },
     },
   },
 } satisfies Prisma.PostSelect;
@@ -225,6 +227,7 @@ function formatPost(
     } : null,
     likesCount: reactionCounts.like,
     reactionsCount: Object.values(reactionCounts).reduce((sum, count) => sum + count, 0),
+    repostsCount: source?._count.reposts ?? post._count.reposts,
     reactionCounts,
     viewerReaction,
     commentsCount: post._count.comments,
