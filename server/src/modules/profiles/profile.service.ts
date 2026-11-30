@@ -1,3 +1,4 @@
+import { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../db/prisma";
 import { AppError } from "../../utils/appError";
 import type { AuthUser } from "../auth/auth.types";
@@ -94,6 +95,58 @@ export async function getProfileForViewer(
   ]);
 
   return toPublicProfile(row, { ...social, isMutedByViewer: mute !== null });
+}
+
+export async function listProfileFollows(
+  targetUserId: string,
+  viewer: AuthUser | undefined,
+  direction: "followers" | "following",
+  page: number,
+) {
+  await getProfileForViewer(targetUserId, viewer);
+  const pageSize = 20;
+  const visiblePerson: Prisma.UserWhereInput = {
+    onboardedAt: { not: null },
+    profile: { is: { visibility: { in: ["public", "members"] } } },
+    AND: [
+      { blocksMade: { none: { blockedId: targetUserId } } },
+      { blocksReceived: { none: { blockerId: targetUserId } } },
+      ...(viewer ? [
+        { blocksMade: { none: { blockedId: viewer.id } } },
+        { blocksReceived: { none: { blockerId: viewer.id } } },
+      ] : []),
+    ],
+  };
+  const select = { id: true, profile: { select: { displayName: true, headline: true, avatarUrl: true } } } satisfies Prisma.UserSelect;
+  const follows = direction === "followers"
+    ? await prisma.follow.findMany({
+        where: { followedId: targetUserId, follower: { is: visiblePerson } },
+        orderBy: [{ createdAt: "desc" }, { followerId: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize + 1,
+        select: { follower: { select } },
+      })
+    : await prisma.follow.findMany({
+        where: { followerId: targetUserId, followed: { is: visiblePerson } },
+        orderBy: [{ createdAt: "desc" }, { followedId: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize + 1,
+        select: { followed: { select } },
+      });
+  const hasMore = follows.length > pageSize;
+  const visibleFollows = follows.slice(0, pageSize);
+  return {
+    data: visibleFollows.map((row) => {
+      const person = "follower" in row ? row.follower : row.followed;
+      return {
+        userId: person.id,
+        displayName: person.profile?.displayName ?? "SkillBridge member",
+        headline: person.profile?.headline ?? null,
+        avatarUrl: person.profile?.avatarUrl ?? null,
+      };
+    }),
+    nextPage: hasMore ? page + 1 : null,
+  };
 }
 
 // Updates the basics of the CURRENT USER's profile. The user id comes from the

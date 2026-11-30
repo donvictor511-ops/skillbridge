@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, Users, X } from "lucide-react";
@@ -7,6 +7,7 @@ import { isSafeHttpsUrl } from "../../lib/url";
 import type { PublicProfile } from "../../types/profile";
 import { capabilityOptions } from "../onboarding/onboardingOptions";
 import { ProfileActionsMenu } from "./ProfileActionsMenu";
+import { ProfileFollowListDialog } from "./ProfileFollowListDialog";
 
 interface CoverImageProps {
   src: string | null;
@@ -42,6 +43,8 @@ interface ProfileHeaderProps {
 
 export function ProfileHeader({ profile }: ProfileHeaderProps): ReactElement {
   const [isAvatarOpen, setIsAvatarOpen] = useState(false);
+  const [followList, setFollowList] = useState<"followers" | "following" | null>(null);
+  const closeFollowList = useCallback(() => setFollowList(null), []);
   const avatarSrc =
     profile.avatarUrl !== null && isSafeHttpsUrl(profile.avatarUrl)
       ? profile.avatarUrl
@@ -105,12 +108,12 @@ export function ProfileHeader({ profile }: ProfileHeaderProps): ReactElement {
               {profile.connectionCount === 1 ? "connection" : "connections"}
             </span>
           </span>
-          <span aria-label={`${profile.followerCount} followers`}>
+          <button type="button" onClick={() => setFollowList("followers")} aria-label={`View ${profile.followerCount} followers`} className="rounded underline-offset-4 hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             {profile.followerCount} {profile.followerCount === 1 ? "follower" : "followers"}
-          </span>
-          <span aria-label={`${profile.followingCount} following`}>
+          </button>
+          <button type="button" onClick={() => setFollowList("following")} aria-label={`View ${profile.followingCount} following`} className="rounded underline-offset-4 hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
             {profile.followingCount} following
-          </span>
+          </button>
         </div>
 
         {profile.accountTypes.length > 0 ? (
@@ -152,6 +155,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps): ReactElement {
           />
         </div>
       , document.body) : null}
+      {followList ? <ProfileFollowListDialog userId={profile.userId} direction={followList} onClose={closeFollowList} /> : null}
     </Card>
   );
 }

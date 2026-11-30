@@ -3,6 +3,10 @@
 Base path: `/api/v1`. Success: `{ "data": ... }`.
 Error: `{ "error": { "code", "message", "details?" } }`.
 
+## GET /profiles/:userId/follows?direction=followers|following&page=1
+
+Returns up to 20 visible profile entries for a profile's followers or following list, with `nextPage` when more results are available. Profile visibility and block rules are enforced. Authentication is optional for public profiles.
+
 ## GET /messages/conversations/:conversationId/messages/search?q={term}
 
 Authenticated conversation participants only. Searches non-deleted message text in the selected conversation and returns up to the 20 most recent matches. Messages deleted for the current member are excluded.

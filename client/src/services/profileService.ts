@@ -15,6 +15,18 @@ export interface PrivacyListUser {
   createdAt: string;
 }
 
+export interface ProfileFollowUser {
+  userId: string;
+  displayName: string;
+  headline: string | null;
+  avatarUrl: string | null;
+}
+
+export interface ProfileFollowPage {
+  data: ProfileFollowUser[];
+  nextPage: number | null;
+}
+
 interface ProfileImageResponse {
   imageUrl: string;
   imageType: ProfileImageType;
@@ -37,6 +49,11 @@ export async function getProfile(userId: string): Promise<PublicProfile> {
   >(`/profiles/${encodeURIComponent(userId)}`);
 
   return response.data.data.profile;
+}
+
+export async function getProfileFollows(userId: string, direction: "followers" | "following", page = 1): Promise<ProfileFollowPage> {
+  const response = await apiClient.get<ApiSuccessResponse<ProfileFollowPage>>(`/profiles/${encodeURIComponent(userId)}/follows`, { params: { direction, page } });
+  return response.data.data;
 }
 
 export async function blockProfileUser(userId: string): Promise<void> {

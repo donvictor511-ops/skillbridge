@@ -8,10 +8,12 @@ import {
 import {
   getOwnerProfile,
   getProfileForViewer,
+  listProfileFollows,
   profileNotFound,
   replaceUserSkills,
   updateProfileBasics,
 } from "./profile.service";
+import { profileFollowListQuerySchema } from "./profile.schema";
 
 export async function getMyProfile(req: Request, res: Response): Promise<void> {
   const user = getSessionUser(req);
@@ -62,4 +64,12 @@ export async function getProfileById(
 
   markNotCacheable(res);
   res.status(200).json({ data: { profile } });
+}
+
+export async function getProfileFollows(req: Request, res: Response): Promise<void> {
+  const userId = userIdSchema.parse(req.params.userId);
+  const query = profileFollowListQuerySchema.parse(req.query);
+  const data = await listProfileFollows(userId, req.user, query.direction, query.page);
+  markNotCacheable(res);
+  res.status(200).json({ data });
 }

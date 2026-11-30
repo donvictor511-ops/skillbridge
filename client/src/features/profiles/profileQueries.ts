@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { profileRootKey } from "../../lib/queryKeys";
-import { getMyProfile, getProfile } from "../../services/profileService";
+import { getMyProfile, getProfile, getProfileFollows } from "../../services/profileService";
 import { getAuthorPosts } from "../posts/postsService";
 import type { PostsFeedResponse } from "../posts/posts.types";
 
@@ -9,6 +9,7 @@ export const profileKeys = {
   safety: [...profileRootKey, "safety"] as const,
   detail: (userId: string) => [...profileRootKey, "detail", userId] as const,
   posts: (userId: string) => [...profileRootKey, "posts", userId] as const,
+  follows: (userId: string, direction: "followers" | "following") => [...profileRootKey, "follows", userId, direction] as const,
 };
 
 // retry is false: a 401 or 404 is a real answer, not a glitch to retry.
@@ -41,5 +42,16 @@ export function useProfile(userId: string, refetchInterval?: number | false) {
     retry: false,
     staleTime: 30_000,
     refetchInterval,
+  });
+}
+
+export function useProfileFollows(userId: string, direction: "followers" | "following") {
+  return useInfiniteQuery({
+    queryKey: profileKeys.follows(userId, direction),
+    queryFn: ({ pageParam }) => getProfileFollows(userId, direction, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => lastPage.nextPage ?? undefined,
+    enabled: Boolean(userId),
+    retry: false,
   });
 }

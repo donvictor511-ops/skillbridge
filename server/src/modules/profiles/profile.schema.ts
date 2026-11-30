@@ -1,4 +1,9 @@
 import { z } from "zod";
+
+export const profileFollowListQuerySchema = z.object({
+  direction: z.enum(["followers", "following"]),
+  page: z.coerce.number().int().min(1).max(100).default(1),
+});
 import { isSafeHttpsUrl } from "../../utils/url";
 import {
   GOALS,

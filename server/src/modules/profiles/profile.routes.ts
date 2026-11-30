@@ -5,6 +5,7 @@ import { uploadSingleImage } from "../../middleware/uploadImage";
 import {
   getMyProfile,
   getProfileById,
+  getProfileFollows,
   updateMyProfile,
   updateMySkills,
 } from "./profile.controller";
@@ -111,4 +112,5 @@ profileRouter.post("/:userId/mute", requireAuth, muteProfileUser);
 profileRouter.delete("/:userId/mute", requireAuth, unmuteProfileUser);
 profileRouter.post("/:userId/report", requireAuth, reportProfileUser);
 
+profileRouter.get("/:userId/follows", optionalAuth, getProfileFollows);
 profileRouter.get("/:userId", optionalAuth, getProfileById);
