@@ -61,7 +61,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps): ReactElement {
       <CoverImage src={profile.coverUrl} />
 
       <div className="relative px-4 pb-6 sm:px-8">
-        <ProfileActionsMenu userId={profile.userId} displayName={profile.displayName} joinedAt={profile.joinedAt} />
+        <ProfileActionsMenu userId={profile.userId} displayName={profile.displayName} joinedAt={profile.joinedAt} isMuted={profile.isMutedByViewer} />
         <div className="-mt-12 sm:-mt-14">
           {avatarSrc ? (
             <button

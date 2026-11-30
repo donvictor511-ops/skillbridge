@@ -36,6 +36,12 @@ export async function blockProfileUser(userId: string): Promise<void> {
   await apiClient.post(`/profiles/${encodeURIComponent(userId)}/block`);
 }
 
+export async function setProfileUserMuted(userId: string, muted: boolean): Promise<void> {
+  const path = `/profiles/${encodeURIComponent(userId)}/mute`;
+  if (muted) await apiClient.post(path);
+  else await apiClient.delete(path);
+}
+
 export async function reportProfileUser(
   userId: string,
   input: { reason: string; details?: string },

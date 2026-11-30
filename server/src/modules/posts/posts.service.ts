@@ -157,11 +157,16 @@ export async function listPosts(
     AND: [{ moderationStatus: "published" }, visiblePostWhere(viewer?.id)],
   };
   const sourceVisibilityWhere: Prisma.PostWhereInput = {
-    AND: [{ moderationStatus: "published" }, visiblePostWhere(viewer?.id)],
+    AND: [
+      { moderationStatus: "published" },
+      visiblePostWhere(viewer?.id),
+      ...(viewer ? [{ author: { is: { mutesReceived: { none: { muterId: viewer.id } } } } }] : []),
+    ],
   };
   const feedVisibilityWhere: Prisma.PostWhereInput = {
     AND: [
       visibilityWhere,
+      ...(viewer ? [{ author: { is: { mutesReceived: { none: { muterId: viewer.id } } } } }] : []),
       { OR: [{ repostOfId: null }, { repostOf: { is: sourceVisibilityWhere } }] },
       ...(bookmarksOnly && viewer ? [{ bookmarks: { some: { userId: viewer.id } } }] : []),
     ],

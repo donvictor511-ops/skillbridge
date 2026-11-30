@@ -282,6 +282,8 @@ model User {
   messagesSent            Message[]                 @relation("MessageSender")
   blocksMade              UserBlock[]               @relation("Blocker")
   blocksReceived          UserBlock[]               @relation("Blocked")
+  mutesMade               UserMute[]                @relation("UserMutesMade")
+  mutesReceived           UserMute[]                @relation("UserMutesReceived")
   reportsMade             UserReport[]              @relation("Reporter")
   reportsReceived         UserReport[]              @relation("Reported")
   appealsFiled            AccountAppeal[]           @relation("AppealUser")
@@ -338,6 +340,18 @@ model UserBlock {
   @@id([blockerId, blockedId])
   @@index([blockedId])
   @@map("user_blocks")
+}
+
+model UserMute {
+  muterId   String   @map("muter_id") @db.Uuid
+  mutedId   String   @map("muted_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  muter     User     @relation("UserMutesMade", fields: [muterId], references: [id], onDelete: Cascade)
+  muted     User     @relation("UserMutesReceived", fields: [mutedId], references: [id], onDelete: Cascade)
+
+  @@id([muterId, mutedId])
+  @@index([mutedId])
+  @@map("user_mutes")
 }
 
 model UserReport {

@@ -50,6 +50,28 @@ export async function unblockProfileUser(req: Request, res: Response): Promise<v
   res.status(200).json({ data: { blocked: false } });
 }
 
+export async function muteProfileUser(req: Request, res: Response): Promise<void> {
+  const viewer = getSessionUser(req);
+  const mutedId = targetId(req);
+  const exists = await prisma.user.findUnique({ where: { id: mutedId }, select: { id: true } });
+  if (!exists) throw new AppError(404, "PROFILE_NOT_FOUND", "Profile not found.");
+  await prisma.userMute.upsert({
+    where: { muterId_mutedId: { muterId: viewer.id, mutedId } },
+    create: { muterId: viewer.id, mutedId },
+    update: {},
+  });
+  markNotCacheable(res);
+  res.status(200).json({ data: { muted: true } });
+}
+
+export async function unmuteProfileUser(req: Request, res: Response): Promise<void> {
+  const viewer = getSessionUser(req);
+  const mutedId = targetId(req);
+  await prisma.userMute.deleteMany({ where: { muterId: viewer.id, mutedId } });
+  markNotCacheable(res);
+  res.status(200).json({ data: { muted: false } });
+}
+
 export async function reportProfileUser(req: Request, res: Response): Promise<void> {
   const viewer = getSessionUser(req);
   const reportedUserId = targetId(req);

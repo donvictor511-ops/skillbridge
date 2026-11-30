@@ -3,16 +3,17 @@ import type { FormEvent, ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { Ban, Check, Copy, Flag, MoreHorizontal, MessageCircle, UserRound, X } from "lucide-react";
+import { Ban, Check, Copy, Flag, MoreHorizontal, MessageCircle, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { paths, profilePath } from "../../app/paths";
 import { useCurrentUser } from "../auth/authQueries";
-import { blockProfileUser, reportProfileUser } from "../../services/profileService";
+import { blockProfileUser, reportProfileUser, setProfileUserMuted } from "../../services/profileService";
 import { profileKeys } from "./profileQueries";
 
 interface ProfileActionsMenuProps {
   userId: string;
   displayName: string;
   joinedAt: string;
+  isMuted: boolean;
 }
 
 const reportReasons = [
@@ -23,7 +24,7 @@ const reportReasons = [
   ["other", "Something else"],
 ] as const;
 
-export function ProfileActionsMenu({ userId, displayName, joinedAt }: ProfileActionsMenuProps): ReactElement {
+export function ProfileActionsMenu({ userId, displayName, joinedAt, isMuted }: ProfileActionsMenuProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -39,6 +40,19 @@ export function ProfileActionsMenu({ userId, displayName, joinedAt }: ProfileAct
       navigate(paths.discover, { replace: true });
     },
     onError: () => setError("We couldn’t block this user. Please try again."),
+  });
+  const muteMutation = useMutation({
+    mutationFn: (muted: boolean) => setProfileUserMuted(userId, muted),
+    onSuccess: async (_data, muted) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: profileKeys.detail(userId) }),
+        queryClient.invalidateQueries({ queryKey: profileKeys.posts(userId) }),
+        queryClient.invalidateQueries({ queryKey: ["posts"] }),
+      ]);
+      setNotice(muted ? `You’ll see fewer posts from ${displayName}.` : `You’ll see ${displayName}’s posts again.`);
+      setError("");
+    },
+    onError: () => setError(`We couldn’t ${isMuted ? "unmute" : "mute"} this user. Please try again.`),
   });
   const reportMutation = useMutation({
     mutationFn: (input: { reason: string; details?: string }) => reportProfileUser(userId, input),
@@ -93,6 +107,7 @@ export function ProfileActionsMenu({ userId, displayName, joinedAt }: ProfileAct
             <div className="flex items-start gap-3 px-3 py-2.5 text-sm text-muted"><UserRound className="mt-0.5 h-4 w-4 shrink-0" /><span>Joined {new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(joinedAt))}</span></div>
             {canContact ? <>
               <div className="my-1 border-t border-line" />
+              <button role="menuitem" type="button" onClick={() => { setOpen(false); muteMutation.mutate(!isMuted); }} disabled={muteMutation.isPending} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-page disabled:opacity-50">{isMuted ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}{muteMutation.isPending ? "Saving…" : isMuted ? "Unmute posts" : "Mute posts"}</button>
               <button role="menuitem" type="button" onClick={() => { setOpen(false); if (window.confirm(`Block ${displayName}? They won’t be able to view your profile, message you, or connect with you.`)) blockMutation.mutate(); }} disabled={blockMutation.isPending} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-danger hover:bg-danger/5 disabled:opacity-50"><Ban className="h-4 w-4" />{blockMutation.isPending ? "Blocking…" : "Block user"}</button>
               <button role="menuitem" type="button" onClick={openReport} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-page"><Flag className="h-4 w-4" />Report profile</button>
             </> : null}

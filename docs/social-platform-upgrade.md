@@ -29,6 +29,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Added a draft schema migration. A read-only query on the production Neon branch confirmed `20261128130000_add_post_drafts` has a finished Prisma migration record.
 - Added bounded rate limits to registration, login, password recovery, account appeals, and authenticated write requests. Responses use the shared API error format and include retry information.
 - Added a server-side origin check for browser mutations, with unit coverage for allowed, rejected, safe-method, and non-browser cases.
+- Added per-user mute controls to profile actions. Muted users’ posts and reposts are filtered from the main feed, and muted authors are omitted from post and comment search results.
 - Increased the shared Axios timeout from 10 to 70 seconds so the first request can survive the Render Free instance's observed cold start.
 - Replaced stale security notes that said HTTPS cookie settings and rate limiting were missing; the notes now describe implemented controls and remaining security work.
 

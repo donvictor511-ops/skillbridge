@@ -86,9 +86,14 @@ export async function getProfileForViewer(
   }
 
   // The public shape is used even when the owner views their own page here.
-  const social = await getSocialCounts(targetUserId, viewer?.id);
+  const [social, mute] = await Promise.all([
+    getSocialCounts(targetUserId, viewer?.id),
+    viewer && viewer.id !== targetUserId
+      ? prisma.userMute.findUnique({ where: { muterId_mutedId: { muterId: viewer.id, mutedId: targetUserId } }, select: { muterId: true } })
+      : Promise.resolve(null),
+  ]);
 
-  return toPublicProfile(row, social);
+  return toPublicProfile(row, { ...social, isMutedByViewer: mute !== null });
 }
 
 // Updates the basics of the CURRENT USER's profile. The user id comes from the

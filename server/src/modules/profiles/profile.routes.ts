@@ -9,7 +9,7 @@ import {
   updateMySkills,
 } from "./profile.controller";
 import { uploadMyProfileImage } from "./profile.upload.controller";
-import { blockProfileUser, reportProfileUser, unblockProfileUser } from "./profile.moderation.controller";
+import { blockProfileUser, muteProfileUser, reportProfileUser, unblockProfileUser, unmuteProfileUser } from "./profile.moderation.controller";
 import {
   createProjectHandler,
   deleteBusinessHandler,
@@ -105,6 +105,8 @@ profileRouter.delete("/me/business", requireAuth, requireWriteAccess, deleteBusi
 
 profileRouter.post("/:userId/block", requireAuth, blockProfileUser);
 profileRouter.delete("/:userId/block", requireAuth, unblockProfileUser);
+profileRouter.post("/:userId/mute", requireAuth, muteProfileUser);
+profileRouter.delete("/:userId/mute", requireAuth, unmuteProfileUser);
 profileRouter.post("/:userId/report", requireAuth, reportProfileUser);
 
 profileRouter.get("/:userId", optionalAuth, getProfileById);

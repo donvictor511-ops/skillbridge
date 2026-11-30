@@ -32,6 +32,7 @@ export async function globalSearch(viewerId: string, query: string) {
           {
             moderationStatus: "published",
             repostOfId: null,
+            author: { is: { mutesReceived: { none: { muterId: viewerId } } } },
             OR: [{ content: contains(term) }, { author: { is: { profile: { is: { displayName: contains(term) } } } } }],
           },
         ],
@@ -47,7 +48,7 @@ export async function globalSearch(viewerId: string, query: string) {
             AND: [{ moderationStatus: "published" }, visiblePostWhere(viewerId)],
           },
         },
-        author: { is: { blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } } } },
+        author: { is: { blocksMade: { none: { blockedId: viewerId } }, blocksReceived: { none: { blockerId: viewerId } }, mutesReceived: { none: { muterId: viewerId } } } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 5,
       select: { id: true, content: true, postId: true, createdAt: true, author: { select: { profile: { select: { displayName: true } } } } },

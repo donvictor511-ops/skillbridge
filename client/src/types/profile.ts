@@ -59,6 +59,7 @@ export interface PublicProfile {
   followerCount: number;
   followingCount: number;
   isFollowing: boolean;
+  isMutedByViewer: boolean;
   displayName: string;
   headline: string | null;
   location: string | null;

@@ -112,7 +112,7 @@ function byName(a: { name: string }, b: { name: string }): number {
 // Turns a database row into the PUBLIC response. Only listed fields get out.
 export function toPublicProfile(
   row: ProfileRow,
-  social: { connectionCount: number; followerCount: number; followingCount: number; isFollowing: boolean },
+  social: { connectionCount: number; followerCount: number; followingCount: number; isFollowing: boolean; isMutedByViewer?: boolean },
 ): PublicProfile {
   const projects: ProfileProject[] = row.projects.map((project) => ({
     id: project.id,
@@ -159,6 +159,7 @@ export function toPublicProfile(
     userId: row.userId,
     joinedAt: row.user.createdAt.toISOString(),
     ...social,
+    isMutedByViewer: social.isMutedByViewer ?? false,
     displayName: row.displayName,
     headline: row.headline,
     location: row.location,
