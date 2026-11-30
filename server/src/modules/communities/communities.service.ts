@@ -93,7 +93,7 @@ export async function getCommunity(userId: string, communityId: string) {
   if (!community) throw missingCommunity();
   const membership = community.members.find((member) => member.userId === userId);
   const posts = membership ? await prisma.communityPost.findMany({
-    where: { communityId, moderationStatus: "published" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 50,
+    where: { communityId, moderationStatus: "published" }, orderBy: [{ isAnnouncement: "desc" }, { createdAt: "desc" }, { id: "desc" }], take: 50,
     include: {
       author: { select: authorSelect },
       comments: { where: { moderationStatus: "published" }, orderBy: { createdAt: "asc" }, take: 100, include: { author: { select: authorSelect } } },
@@ -262,6 +262,33 @@ export async function deleteCommunityPost(userId: string, communityId: string, p
   if (!post) throw new AppError(404, "COMMUNITY_POST_NOT_FOUND", "Discussion not found.");
   if (post.authorId !== userId) await requireModerator(communityId, userId);
   await prisma.communityPost.delete({ where: { id: postId } });
+}
+
+export async function setCommunityAnnouncement(userId: string, communityId: string, postId: string, isAnnouncement: boolean) {
+  await requireModerator(communityId, userId);
+  const post = await prisma.communityPost.findFirst({
+    where: { id: postId, communityId, moderationStatus: "published" },
+    select: { isAnnouncement: true },
+  });
+  if (!post) throw new AppError(404, "COMMUNITY_POST_NOT_FOUND", "Discussion not found.");
+  if (post.isAnnouncement === isAnnouncement) return { isAnnouncement };
+
+  const community = await requireCommunity(communityId);
+  await prisma.$transaction(async (tx) => {
+    const update = await tx.communityPost.updateMany({
+      where: { id: postId, communityId, moderationStatus: "published", isAnnouncement: post.isAnnouncement },
+      data: { isAnnouncement },
+    });
+    if (update.count !== 1) throw new AppError(409, "COMMUNITY_POST_CHANGED", "This discussion changed. Refresh and try again.");
+    if (isAnnouncement) {
+      const recipients = await tx.communityMember.findMany({ where: { communityId, userId: { not: userId } }, select: { userId: true } });
+      if (recipients.length) await tx.notification.createMany({
+        data: recipients.map(({ userId: recipientId }) => ({ recipientId, actorId: userId, type: "community_post" as const, message: `posted an announcement in ${community.name}`, resourceId: communityId })),
+      });
+    }
+    await tx.community.update({ where: { id: communityId }, data: { updatedAt: new Date() } });
+  });
+  return { isAnnouncement };
 }
 
 export async function reportCommunity(userId: string, communityId: string, input: { postId?: string; commentId?: string; reason: string; details?: string | null }) {

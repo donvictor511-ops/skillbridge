@@ -444,6 +444,7 @@ model CommunityPost {
   communityId String             @map("community_id") @db.Uuid
   authorId    String             @map("author_id") @db.Uuid
   content     String             @db.VarChar(3000)
+  isAnnouncement Boolean             @default(false) @map("is_announcement")
   mediaUrl    String?            @map("media_url") @db.VarChar(2048)
   mediaType   String?            @map("media_type") @db.VarChar(10)
   moderationStatus ContentReviewStatus @default(published) @map("moderation_status")
@@ -455,6 +456,7 @@ model CommunityPost {
   comments    CommunityComment[]
 
   @@index([communityId, createdAt])
+  @@index([communityId, isAnnouncement, createdAt])
   @@index([authorId, createdAt])
   @@map("community_posts")
 }

@@ -59,6 +59,10 @@ export async function deleteDiscussion(input: { communityId: string; postId: str
   await apiClient.delete(`/communities/${encodeURIComponent(input.communityId)}/posts/${encodeURIComponent(input.postId)}`);
 }
 
+export async function setCommunityAnnouncement(input: { communityId: string; postId: string; isAnnouncement: boolean }): Promise<void> {
+  await apiClient.patch(`/communities/${encodeURIComponent(input.communityId)}/posts/${encodeURIComponent(input.postId)}/announcement`, { isAnnouncement: input.isAnnouncement });
+}
+
 export async function createReply(input: { communityId: string; postId: string; content: string }): Promise<void> {
   await apiClient.post(`/communities/${encodeURIComponent(input.communityId)}/posts/${encodeURIComponent(input.postId)}/comments`, { content: input.content });
 }

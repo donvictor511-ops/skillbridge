@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { AppError } from "../../utils/appError";
-import { communityIdSchema, communityInviteResponseSchema, communityInviteSchema, communityMemberRoleSchema, communitySearchSchema, createCommunityCommentSchema, createCommunityPostSchema, createCommunitySchema, reportCommunitySchema, resolveCommunityReportSchema, updateCommunitySchema } from "./communities.schema";
+import { communityAnnouncementSchema, communityIdSchema, communityInviteResponseSchema, communityInviteSchema, communityMemberRoleSchema, communitySearchSchema, createCommunityCommentSchema, createCommunityPostSchema, createCommunitySchema, reportCommunitySchema, resolveCommunityReportSchema, updateCommunitySchema } from "./communities.schema";
 import * as service from "./communities.service";
 
 function userId(req: Request): string {
@@ -84,6 +84,12 @@ export async function deletePost(req: Request, res: Response): Promise<void> {
   const postId = z.uuid().parse(req.params.postId);
   await service.deleteCommunityPost(userId(req), communityId(req), postId);
   res.status(204).send();
+}
+
+export async function setAnnouncement(req: Request, res: Response): Promise<void> {
+  const postId = z.uuid().parse(req.params.postId);
+  const input = communityAnnouncementSchema.parse(req.body);
+  res.status(200).json({ data: await service.setCommunityAnnouncement(userId(req), communityId(req), postId, input.isAnnouncement) });
 }
 
 export async function createComment(req: Request, res: Response): Promise<void> {

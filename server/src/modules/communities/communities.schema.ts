@@ -22,6 +22,7 @@ export const createCommunityPostSchema = z.object({
 export const communityInviteSchema = z.object({ userId: z.uuid() });
 export const communityInviteResponseSchema = z.object({ status: z.enum(["accepted", "declined"]) });
 export const createCommunityCommentSchema = z.object({ content: z.string().trim().min(1).max(2000) });
+export const communityAnnouncementSchema = z.object({ isAnnouncement: z.boolean() });
 export const reportCommunitySchema = z.object({
   postId: z.uuid().optional(),
   commentId: z.uuid().optional(),

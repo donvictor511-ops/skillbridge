@@ -31,6 +31,7 @@ export interface CommunityDiscussion {
   content: string;
   mediaUrl: string | null;
   mediaType: "image" | "video" | null;
+  isAnnouncement: boolean;
   createdAt: string;
   updatedAt: string;
   author: CommunityPerson;

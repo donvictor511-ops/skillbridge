@@ -22,6 +22,7 @@ communitiesRouter.delete("/:communityId/members/:memberId", requireWriteAccess, 
 communitiesRouter.patch("/:communityId/members/:memberId", requireWriteAccess, controller.updateMemberRole);
 communitiesRouter.post("/:communityId/posts", requireWriteAccess, controller.createPost);
 communitiesRouter.delete("/:communityId/posts/:postId", requireWriteAccess, controller.deletePost);
+communitiesRouter.patch("/:communityId/posts/:postId/announcement", requireWriteAccess, controller.setAnnouncement);
 communitiesRouter.post("/:communityId/posts/:postId/comments", requireWriteAccess, controller.createComment);
 communitiesRouter.delete("/:communityId/posts/:postId/comments/:commentId", requireWriteAccess, controller.deleteComment);
 communitiesRouter.post("/:communityId/reports", controller.report);

@@ -3,6 +3,10 @@
 Base path: `/api/v1`. Success: `{ "data": ... }`.
 Error: `{ "error": { "code", "message", "details?" } }`.
 
+## PATCH /communities/:communityId/posts/:postId/announcement
+
+Community owners and moderators can set `{ "isAnnouncement": true|false }`. Announcements are shown before regular discussions, and promoting one notifies current group members.
+
 ## GET /profiles/:userId/follows?direction=followers|following&page=1
 
 Returns up to 20 visible profile entries for a profile's followers or following list, with `nextPage` when more results are available. Profile visibility and block rules are enforced. Authentication is optional for public profiles.
