@@ -8,6 +8,7 @@ export interface CommunitySummary {
   name: string;
   description: string;
   guidelines: string;
+  coverImageUrl: string | null;
   owner: CommunityPerson;
   memberCount: number;
   postCount: number;

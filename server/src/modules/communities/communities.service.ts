@@ -57,19 +57,20 @@ export async function listCommunities(userId: string, search?: string, mine = fa
   });
   return rows.map((row) => ({
     id: row.id, name: row.name, description: row.description,
-    guidelines: row.guidelines, owner: row.owner,
+    guidelines: row.guidelines, coverImageUrl: row.coverImageUrl, owner: row.owner,
     memberCount: row._count.members, postCount: row._count.posts,
     myRole: row.members[0]?.role ?? null, createdAt: row.createdAt.toISOString(),
   }));
 }
 
-export async function createCommunity(userId: string, input: { name: string; description: string; guidelines?: string }) {
+export async function createCommunity(userId: string, input: { name: string; description: string; guidelines?: string; coverImageUrl?: string | null }) {
   const community = await prisma.community.create({
     data: {
       ownerId: userId,
       name: input.name,
       description: input.description,
       guidelines: input.guidelines ?? "",
+      coverImageUrl: input.coverImageUrl ?? null,
       members: { create: { userId, role: "owner" } },
     },
     select: { id: true },
@@ -106,7 +107,7 @@ export async function getCommunity(userId: string, communityId: string) {
     }) : [];
   return {
     id: community.id, name: community.name, description: community.description,
-    guidelines: community.guidelines, owner: community.owner,
+    guidelines: community.guidelines, coverImageUrl: community.coverImageUrl, owner: community.owner,
     memberCount: community._count.members, postCount: community._count.posts,
     myRole: membership?.role ?? null, createdAt: community.createdAt.toISOString(),
     members: membership ? community.members.map((member) => ({
@@ -121,7 +122,7 @@ export async function getCommunity(userId: string, communityId: string) {
   };
 }
 
-export async function updateCommunity(userId: string, communityId: string, input: { name?: string; description?: string; guidelines?: string }) {
+export async function updateCommunity(userId: string, communityId: string, input: { name?: string; description?: string; guidelines?: string; coverImageUrl?: string | null }) {
   await requireModerator(communityId, userId);
   await prisma.community.update({ where: { id: communityId }, data: input });
   return getCommunity(userId, communityId);
@@ -200,13 +201,17 @@ export async function inviteCommunityMember(inviterId: string, communityId: stri
     prisma.communityMember.findUnique({ where: { communityId_userId: { communityId, userId: inviteeId } }, select: { userId: true } }),
     prisma.profile.findUnique({ where: { userId: inviteeId }, select: { allowCommunityInvites: true } }),
   ]);
+  if (existingMember) return { id: null, status: "accepted" as const, result: "already_member" as const, community: { id: community.id, name: community.name } };
   if (!invitee || !invitee.allowCommunityInvites) throw new AppError(403, "COMMUNITY_INVITES_DISABLED", "This person does not accept community invitations.");
-  if (existingMember) throw new AppError(409, "ALREADY_A_MEMBER", "This person is already in the community.");
   const current = await prisma.communityInvitation.findUnique({ where: { communityId_inviteeId: { communityId, inviteeId } }, select: { id: true, status: true } });
-  if (current?.status === "pending" || current?.status === "accepted") throw new AppError(409, "INVITATION_EXISTS", "An invitation already exists for this person.");
+  if (current?.status === "pending") return { id: current.id, status: current.status, result: "already_pending" as const, community: { id: community.id, name: community.name } };
+  if (current?.status === "accepted") {
+    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId, userId: inviteeId } }, create: { communityId, userId: inviteeId }, update: {} });
+    return { id: current.id, status: current.status, result: "already_member" as const, community: { id: community.id, name: community.name } };
+  }
   const invitation = await prisma.communityInvitation.upsert({ where: { communityId_inviteeId: { communityId, inviteeId } }, create: { communityId, inviterId, inviteeId }, update: { inviterId, status: "pending" } });
   await prisma.notification.create({ data: { recipientId: inviteeId, actorId: inviterId, type: "community_invite", message: `invited you to join ${community.name}`, resourceId: invitation.id } });
-  return { id: invitation.id, status: invitation.status, community: { id: community.id, name: community.name } };
+  return { id: invitation.id, status: invitation.status, result: "sent" as const, community: { id: community.id, name: community.name } };
 }
 
 export async function listMyInvitations(userId: string) {

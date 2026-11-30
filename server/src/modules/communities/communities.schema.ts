@@ -5,6 +5,7 @@ export const createCommunitySchema = z.object({
   name: z.string().trim().min(3).max(80),
   description: z.string().trim().min(10).max(600),
   guidelines: z.string().trim().max(5000).default(""),
+  coverImageUrl: z.string().trim().url().refine((value) => value.startsWith("https://res.cloudinary.com/"), "Use a SkillBridge-hosted cover image.").nullable().optional(),
 });
 export const updateCommunitySchema = createCommunitySchema.partial().refine(
   (input) => Object.values(input).some((value) => value !== undefined),

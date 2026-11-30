@@ -14,12 +14,12 @@ export async function getCommunity(communityId: string): Promise<CommunityDetail
   return response.data.data;
 }
 
-export async function createCommunity(input: { name: string; description: string; guidelines: string }): Promise<CommunityDetail> {
+export async function createCommunity(input: { name: string; description: string; guidelines: string; coverImageUrl?: string | null }): Promise<CommunityDetail> {
   const response = await apiClient.post<ApiSuccessResponse<CommunityDetail>>("/communities", input);
   return response.data.data;
 }
 
-export async function updateCommunity(input: { id: string; name: string; description: string; guidelines: string }): Promise<CommunityDetail> {
+export async function updateCommunity(input: { id: string; name: string; description: string; guidelines: string; coverImageUrl?: string | null }): Promise<CommunityDetail> {
   const { id, ...body } = input;
   const response = await apiClient.patch<ApiSuccessResponse<CommunityDetail>>(`/communities/${encodeURIComponent(id)}`, body);
   return response.data.data;
@@ -52,7 +52,7 @@ export async function createDiscussion(input: { communityId: string; content: st
 }
 
 export async function listCommunityInvitations(): Promise<CommunityInvitation[]> { const { data } = await apiClient.get<ApiSuccessResponse<CommunityInvitation[]>>("/communities/invitations"); return data.data; }
-export async function inviteCommunityMember(input: { communityId: string; userId: string }) { const { communityId, ...body } = input; const { data } = await apiClient.post<ApiSuccessResponse<{id:string;status:string}>>(`/communities/${encodeURIComponent(communityId)}/invitations`, body); return data.data; }
+export async function inviteCommunityMember(input: { communityId: string; userId: string }) { const { communityId, ...body } = input; const { data } = await apiClient.post<ApiSuccessResponse<{id:string|null;status:"pending"|"accepted";result:"sent"|"already_pending"|"already_member";community:{id:string;name:string}}>>(`/communities/${encodeURIComponent(communityId)}/invitations`, body); return data.data; }
 export async function respondToCommunityInvitation(input: { invitationId: string; status: "accepted" | "declined" }) { const { invitationId, ...body } = input; const { data } = await apiClient.post<ApiSuccessResponse<{id:string;status:string;communityId:string}>>(`/communities/invitations/${encodeURIComponent(invitationId)}/respond`, body); return data.data; }
 
 export async function deleteDiscussion(input: { communityId: string; postId: string }): Promise<void> {

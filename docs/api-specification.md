@@ -319,12 +319,18 @@ moderate content. Only the owner can assign moderator roles or delete a group.
 
 - `GET /communities?search=<text>&mine=true` searches groups or lists the
   caller's memberships; `POST /communities` creates a group with `name`,
-  `description`, and optional `guidelines`.
+  `description`, optional `guidelines`, and optional `coverImageUrl`. Cover
+  images must be uploaded through `POST /posts/media` and use a Cloudinary URL.
 - `GET /communities/:communityId` reads group details, membership, discussions,
   replies, and (for moderators) pending reports.
-- `PATCH /communities/:communityId` updates group details; `DELETE` on this
-  path deletes the group and its content (owner only).
+- `PATCH /communities/:communityId` updates group details, including setting
+  `coverImageUrl` to `null` to remove the cover; `DELETE` on this path deletes
+  the group and its content (owner only).
 - `POST /communities/:communityId/membership` joins; `DELETE` leaves.
+- `POST /communities/:communityId/invitations` invites an accepted connection.
+  Sending again for an already-pending invitation returns the pending result
+  without sending a duplicate notification; already-members receive an
+  `already_member` result instead of a conflict response.
 - `DELETE /communities/:communityId/members/:memberId` removes a member;
   `PATCH` with `{ "role": "moderator" | "member" }` manages moderator roles.
 - `POST /communities/:communityId/posts` creates a discussion;

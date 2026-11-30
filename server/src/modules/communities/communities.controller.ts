@@ -31,7 +31,8 @@ export async function invitations(req: Request, res: Response): Promise<void> {
   res.status(200).json({ data: await service.listMyInvitations(userId(req)) });
 }
 export async function invite(req: Request, res: Response): Promise<void> {
-  res.status(201).json({ data: await service.inviteCommunityMember(userId(req), communityId(req), communityInviteSchema.parse(req.body).userId) });
+  const result = await service.inviteCommunityMember(userId(req), communityId(req), communityInviteSchema.parse(req.body).userId);
+  res.status(result.result === "sent" ? 201 : 200).json({ data: result });
 }
 export async function respondInvitation(req: Request, res: Response): Promise<void> {
   const invitationId = z.uuid().parse(req.params.invitationId);

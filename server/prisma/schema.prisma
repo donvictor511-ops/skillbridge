@@ -395,6 +395,7 @@ model Community {
   name        String            @db.VarChar(80)
   description String            @db.VarChar(600)
   guidelines  String            @default("") @db.VarChar(5000)
+  coverImageUrl String?         @map("cover_image_url") @db.VarChar(2048)
   createdAt   DateTime          @default(now()) @map("created_at")
   updatedAt   DateTime          @updatedAt @map("updated_at")
   owner       User              @relation("CommunityOwner", fields: [ownerId], references: [id], onDelete: Cascade)
