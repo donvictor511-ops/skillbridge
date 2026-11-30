@@ -3,9 +3,9 @@
 Base path: `/api/v1`. Success: `{ "data": ... }`.
 Error: `{ "error": { "code", "message", "details?" } }`.
 
-## GET /search?q={term}
+## GET /search?q={term}&page={page}
 
-Authenticated and available after onboarding. Searches visible profiles and skills, published posts and comments, member-visible community discussions, communities, open jobs, and active projects. Returns a small set of matches from each source. Private or held content is excluded.
+Authenticated and available after onboarding. Searches visible profiles and skills, published posts and comments, member-visible community discussions, communities, open jobs, and active projects. Returns up to five matches per source with `page` and `hasMore` for pagination. Page defaults to 1 and is limited to 100. Private or held content is excluded.
 
 ## GET /health
 

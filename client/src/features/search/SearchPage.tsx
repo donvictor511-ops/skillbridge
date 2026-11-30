@@ -18,18 +18,20 @@ const groups: Array<{ key: Exclude<Filter, "all">; title: string; icon: typeof U
 export function SearchPage(): ReactElement {
   const [params] = useSearchParams();
   const query = params.get("q")?.trim() ?? "";
-  return <SearchResults key={query} query={query} />;
+  const page = Math.min(100, Math.max(1, Number(params.get("page")) || 1));
+  return <SearchResults key={query} query={query} page={page} />;
 }
 
-function SearchResults({ query }: { query: string }): ReactElement {
+function SearchResults({ query, page }: { query: string; page: number }): ReactElement {
   const [, setParams] = useSearchParams();
   const [draft, setDraft] = useState(query);
   const [filter, setFilter] = useState<Filter>("all");
-  const results = useGlobalSearch(query);
+  const results = useGlobalSearch(query, true, page);
   useEffect(() => { document.title = query ? `Search: ${query} | SkillBridge` : "Search | SkillBridge"; }, [query]);
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (draft.trim().length >= 2) { setFilter("all"); setParams({ q: draft.trim() }); } }
 
   const groupData = results.data?.groups;
+  const hasMore = page < 100 && (results.data?.hasMore ?? false);
   const visibleGroups = filter === "all" ? groups : groups.filter((group) => group.key === filter);
   const visibleCount = groupData ? visibleGroups.reduce((count, group) => count + groupData[group.key].length, 0) : 0;
   const total = groupData ? Object.values(groupData).reduce((count, items) => count + items.length, 0) : 0;
@@ -48,6 +50,7 @@ function SearchResults({ query }: { query: string }): ReactElement {
         const Icon = group.icon;
         return <Card key={group.key} className="p-0"><div className="flex items-center gap-2 border-b border-line px-5 py-4"><Icon className="h-4 w-4 text-brand" /><h2 className="font-semibold text-navy">{group.title}</h2><span className="text-xs text-muted">{rows.length}</span></div><div className="divide-y divide-line">{rows.map((item) => <SearchResultRow key={`${item.type}-${item.id}`} item={item} />)}</div></Card>;
       })}</div>}
+      {page > 1 || hasMore ? <nav aria-label="Search result pages" className="flex items-center justify-between gap-3"><button type="button" disabled={page <= 1} onClick={() => setParams({ q: query, page: String(page - 1) })} className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-page disabled:cursor-not-allowed disabled:opacity-50">Previous</button><span className="text-sm text-muted">Page {page}</span><button type="button" disabled={!hasMore} onClick={() => setParams({ q: query, page: String(page + 1) })} className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-page disabled:cursor-not-allowed disabled:opacity-50">Next results</button></nav> : null}
     </> : null}
   </div></main>;
 }

@@ -14,9 +14,11 @@ export interface GlobalSearchResults {
   query: string;
   groups: { people: GlobalSearchItem[]; posts: GlobalSearchItem[]; communities: GlobalSearchItem[]; jobs: GlobalSearchItem[]; projects: GlobalSearchItem[] };
   total: number;
+  page: number;
+  hasMore: boolean;
 }
 
-export async function searchSkillBridge(query: string): Promise<GlobalSearchResults> {
-  const response = await apiClient.get<ApiSuccessResponse<GlobalSearchResults>>("/search", { params: { q: query } });
+export async function searchSkillBridge(query: string, page = 1): Promise<GlobalSearchResults> {
+  const response = await apiClient.get<ApiSuccessResponse<GlobalSearchResults>>("/search", { params: { q: query, page } });
   return response.data.data;
 }
