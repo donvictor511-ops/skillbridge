@@ -1,6 +1,6 @@
 export const PRESENCE_HEARTBEAT_INTERVAL_MS = 25_000;
-export const PRESENCE_SESSION_TIMEOUT_MS = 120_000;
-export const PRESENCE_CLEANUP_INTERVAL_MS = 30_000;
+export const PRESENCE_SESSION_TIMEOUT_MS = 45_000;
+export const PRESENCE_CLEANUP_INTERVAL_MS = 10_000;
 
 export interface PresenceStore {
   connect(sessionId: string, userId: string, now: Date, staleBefore: Date): Promise<boolean>;
