@@ -29,6 +29,7 @@ interface CommentSectionProps {
 }
 
 const MAX_COMMENT_LENGTH = 2000;
+const MAX_COMMENT_REPLY_DEPTH = 3;
 const MAX_MEDIA_SIZE = 25 * 1024 * 1024;
 const MAX_VIDEO_DURATION = 90;
 
@@ -416,7 +417,8 @@ export function CommentSection({ postId, commentsEnabled }: CommentSectionProps)
             </div>
             <div className="flex items-center gap-4 px-2 pt-1">
               <button type="button" onClick={() => likeMutation.mutate({ commentId: comment.id, liked: !comment.isLikedByViewer })} disabled={!currentUserQuery.data?.onboardedAt || likeMutation.isPending} aria-pressed={comment.isLikedByViewer} className={`text-xs font-semibold hover:underline disabled:opacity-50 ${comment.isLikedByViewer ? "text-blue-700" : "text-slate-500"}`}>{comment.isLikedByViewer ? "Liked" : "Like"}{comment.likesCount > 0 ? ` · ${comment.likesCount}` : ""}</button>
-              {commentsEnabled && currentUserQuery.data?.onboardedAt ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
+              {commentsEnabled && currentUserQuery.data?.onboardedAt && depth < MAX_COMMENT_REPLY_DEPTH ? <button type="button" onClick={() => { setReplyTarget(comment); setContent(""); setMentionUserIds([]); setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null); removeMedia(); }} className="text-xs font-semibold text-slate-500 hover:text-blue-700 hover:underline">Reply</button> : null}
+              {commentsEnabled && depth >= MAX_COMMENT_REPLY_DEPTH ? <span className="text-xs text-slate-400">Reply limit reached</span> : null}
               {likeMutation.isError ? <span role="alert" className="text-xs text-red-600">Could not update reaction.</span> : null}
               {deleteMutation.isError ? <span role="alert" className="text-xs text-red-600">Unable to delete this comment. Please try again.</span> : null}
             </div>

@@ -288,7 +288,8 @@ removes access. Post-changing routes require an authenticated, onboarded account
 - `GET /posts/:postId/comments`, `POST /posts/:postId/comments`,
   `PATCH /posts/:postId/comments/:commentId`, and `DELETE` on that comment path
   list and manage comments. Comment bodies use `content` (1-2000) and may
-  include one `imageUrl` or `videoUrl`. A new comment notifies the post author.
+  include one `imageUrl` or `videoUrl`. Replies can be nested up to three levels; deeper replies are rejected by the
+  API. A new comment notifies the post author.
 - `POST /posts/media` accepts multipart field `file`: JPEG, PNG, WebP, MP4, or
   WebM, up to 25 MB. Videos must be no longer than 90 seconds. The verified
   upload is stored with Cloudinary and returns `mediaUrl`, `mediaType`, and

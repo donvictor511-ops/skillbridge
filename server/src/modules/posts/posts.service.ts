@@ -767,6 +767,8 @@ export async function sharePostWithConnection(
   });
 }
 
+const MAX_COMMENT_REPLY_DEPTH = 3;
+
 const commentSelect = {
   id: true,
   parentCommentId: true,
@@ -853,6 +855,20 @@ export async function createComment(
   if (input.parentCommentId) {
     parentComment = await prisma.postComment.findFirst({ where: { id: input.parentCommentId, postId, moderationStatus: "published" }, select: { id: true, authorId: true, parentCommentId: true } });
     if (!parentComment) throw new AppError(404, "COMMENT_NOT_FOUND", "Comment not found.");
+    let parentDepth = 0;
+    let ancestorId = parentComment.parentCommentId;
+    while (ancestorId) {
+      const ancestor = await prisma.postComment.findFirst({
+        where: { id: ancestorId, postId },
+        select: { parentCommentId: true },
+      });
+      if (!ancestor) throw new AppError(404, "COMMENT_NOT_FOUND", "Comment not found.");
+      parentDepth += 1;
+      if (parentDepth >= MAX_COMMENT_REPLY_DEPTH) {
+        throw new AppError(400, "COMMENT_REPLY_DEPTH_LIMIT", "Replies can be nested up to 3 levels.");
+      }
+      ancestorId = ancestor.parentCommentId;
+    }
   }
   const assessment = await assessContent(authorId, input.content, "comment");
 
