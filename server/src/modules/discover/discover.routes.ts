@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth";
-import { getDiscoverProfiles, getRecommendedProfiles } from "./discover.controller";
+import { getDiscoverProfiles, getRecommendedProfiles, getTrendingHashtagsHandler } from "./discover.controller";
 
 const discoverRouter = Router();
 
@@ -13,5 +13,6 @@ discoverRouter.use((_req, res, next) => {
 // All discovery requests require authentication.
 discoverRouter.get("/", requireAuth, getDiscoverProfiles);
 discoverRouter.get("/recommendations", requireAuth, getRecommendedProfiles);
+discoverRouter.get("/trending-hashtags", requireAuth, getTrendingHashtagsHandler);
 
 export { discoverRouter };

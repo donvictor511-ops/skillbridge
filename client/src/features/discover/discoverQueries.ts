@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { DiscoverFilters } from "../../types/discover";
-import { discoverProfiles, getRecommendedProfiles } from "../../services/discoverService";
+import { discoverProfiles, getRecommendedProfiles, getTrendingHashtags } from "../../services/discoverService";
 
 export const discoverKeys = {
   all: ["discover"] as const,
   list: (filters: DiscoverFilters) => [...discoverKeys.all, filters] as const,
   recommendations: () => [...discoverKeys.all, "recommendations"] as const,
+  trendingHashtags: () => [...discoverKeys.all, "trending-hashtags"] as const,
 };
 
 export function useDiscoverProfiles(filters: DiscoverFilters = {}) {
@@ -28,5 +29,15 @@ export function useRecommendedProfiles(enabled = true) {
     enabled,
     retry: false,
     staleTime: 60_000,
+  });
+}
+
+export function useTrendingHashtags(enabled = true) {
+  return useQuery({
+    queryKey: discoverKeys.trendingHashtags(),
+    queryFn: getTrendingHashtags,
+    enabled,
+    retry: false,
+    staleTime: 5 * 60_000,
   });
 }

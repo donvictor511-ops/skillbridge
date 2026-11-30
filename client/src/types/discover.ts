@@ -20,6 +20,11 @@ export interface DiscoverProfile {
 
 export interface DiscoverRecommendationsResponse { recommendations: DiscoverProfile[]; }
 
+export interface TrendingHashtag {
+  tag: string;
+  postCount: number;
+}
+
 export interface DiscoverPagination {
   page: number;
   limit: number;

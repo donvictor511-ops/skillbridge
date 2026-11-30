@@ -9,11 +9,12 @@ import {
   UserMinus,
   Sparkles,
   UserRoundSearch,
+  Hash,
 } from "lucide-react";
 
 import { Avatar, Badge, Button, Card, Input, Select, Skeleton } from "../components/ui";
-import { profilePath } from "../app/paths";
-import { useDiscoverProfiles, useRecommendedProfiles } from "../features/discover/discoverQueries";
+import { paths, profilePath } from "../app/paths";
+import { useDiscoverProfiles, useRecommendedProfiles, useTrendingHashtags } from "../features/discover/discoverQueries";
 import {
   useConnections,
   useRemoveConnection,
@@ -68,6 +69,7 @@ export default function DiscoverPage(): ReactElement {
 
   const discoverQuery = useDiscoverProfiles(filters);
   const recommendationsQuery = useRecommendedProfiles();
+  const trendingHashtags = useTrendingHashtags();
   const connectionsQuery = useConnections();
   const sendRequest = useSendConnectionRequest();
   const removeConnection = useRemoveConnection();
@@ -190,6 +192,22 @@ export default function DiscoverPage(): ReactElement {
             : recommendationsQuery.isError ? <div className="rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger-strong" role="alert">Unable to load suggestions right now.<Button variant="secondary" size="sm" className="ml-3" onClick={() => void recommendationsQuery.refetch()}>Try again</Button></div>
               : recommendationsQuery.data?.recommendations.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{recommendationsQuery.data.recommendations.slice(0, 6).map((person) => <Card key={person.userId}><div className="flex items-start gap-3"><Link to={profilePath(person.userId)} aria-label={`View ${person.displayName}'s profile`} className="shrink-0 rounded-full"><Avatar name={person.displayName} src={person.avatarUrl ?? undefined} size="md" /></Link><div className="min-w-0 flex-1"><Link to={profilePath(person.userId)} className="truncate font-semibold text-navy hover:text-brand">{person.displayName}</Link><p className="mt-1 line-clamp-2 text-sm text-muted">{person.headline || "SkillBridge member"}</p></div></div>{person.reasons?.length ? <ul className="mt-3 space-y-1 text-xs text-muted">{person.reasons.slice(0, 2).map((reason) => <li key={reason} className="flex items-center gap-1.5"><Sparkles className="h-3 w-3 shrink-0 text-brand" aria-hidden="true" />{reason}</li>)}</ul> : null}<div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3"><Link to={profilePath(person.userId)} className="text-sm font-semibold text-brand hover:underline">View profile</Link><Button size="sm" className="gap-1.5" loading={sendRequest.isPending && sendRequest.variables === person.userId} disabled={sendRequest.isPending} onClick={() => sendRequest.mutate(person.userId)}><UserPlus className="h-4 w-4" aria-hidden="true" />Connect</Button></div></Card>)}</div>
                 : <Card className="flex items-center gap-3 py-5"><UserRoundSearch className="h-5 w-5 text-muted" aria-hidden="true" /><p className="text-sm text-muted">We’ll suggest people as more professionals join SkillBridge.</p></Card>}
+        </section>
+
+        <section className="mt-8" aria-labelledby="trending-hashtags-heading">
+          <div className="mb-4 flex items-center gap-2">
+            <Hash className="h-5 w-5 text-brand" aria-hidden="true" />
+            <div>
+              <h2 id="trending-hashtags-heading" className="text-lg font-semibold text-navy">Trending this week</h2>
+              <p className="mt-0.5 text-sm text-muted">Popular tags in public posts from the last 7 days.</p>
+            </div>
+          </div>
+          <Card>
+            {trendingHashtags.isPending ? <p className="text-sm text-muted" aria-live="polite">Finding popular topics…</p>
+              : trendingHashtags.isError ? <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><span>Trending topics are temporarily unavailable.</span><Button variant="secondary" size="sm" onClick={() => void trendingHashtags.refetch()}>Try again</Button></div>
+                : trendingHashtags.data?.length ? <div className="flex flex-wrap gap-2">{trendingHashtags.data.map(({ tag, postCount }) => <Link key={tag} to={`${paths.search}?q=${encodeURIComponent(`#${tag}`)}`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-page px-4 py-2 text-sm font-semibold text-brand hover:border-brand/40 hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><span>#{tag}</span><span className="text-xs font-medium text-muted">{postCount} {postCount === 1 ? "post" : "posts"}</span></Link>)}</div>
+                  : <p className="text-sm text-muted">No trending hashtags yet. Add one to a public post to start a topic.</p>}
+          </Card>
         </section>
 
         <section className="mt-8" aria-labelledby="discover-heading">
