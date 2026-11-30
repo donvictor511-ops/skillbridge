@@ -54,7 +54,7 @@ export function useMessagingEvents(enabled: boolean) {
     };
 
     const connect = () => {
-      if (disposed || source) return;
+      if (disposed || source || document.visibilityState !== "visible") return;
       const connection = new EventSource(`${apiBaseURL}/messages/events`, { withCredentials: true });
       source = connection;
 
@@ -98,7 +98,15 @@ export function useMessagingEvents(enabled: boolean) {
 
     const handlePageShow = () => connect();
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible" && sessionId) void postHeartbeat(sessionId);
+      if (document.visibilityState === "hidden") {
+        if (sessionId) void postHeartbeat(sessionId, true, true);
+        stopHeartbeat();
+        source?.close();
+        source = null;
+        sessionId = null;
+        return;
+      }
+      if (document.visibilityState === "visible") connect();
     };
 
     window.addEventListener("pagehide", handlePageHide);
