@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { LoaderCircle, Search, X } from "lucide-react";
+import { Clock3, LoaderCircle, Search, Trash2, X } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useGlobalSearch } from "./searchQueries";
 import type { GlobalSearchItem } from "./searchService";
+
+const RECENT_SEARCHES_KEY = "skillbridge:recent-searches";
+const MAX_RECENT_SEARCHES = 5;
+
+function readRecentSearches(): string[] {
+  try {
+    const saved = window.sessionStorage.getItem(RECENT_SEARCHES_KEY);
+    const parsed: unknown = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string" && value.trim().length >= 2).slice(0, MAX_RECENT_SEARCHES) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function GlobalSearchBox({ compact = false }: { compact?: boolean }): ReactElement {
   const navigate = useNavigate();
@@ -16,6 +29,7 @@ export function GlobalSearchBox({ compact = false }: { compact?: boolean }): Rea
   const [debounced, setDebounced] = useState("");
   const [openRoute, setOpenRoute] = useState<string | null>(null);
   const [expandedRoute, setExpandedRoute] = useState<string | null>(null);
+  const [recentSearches, setRecentSearches] = useState<string[]>(readRecentSearches);
   const isOpen = openRoute === routeKey;
   const isExpanded = expandedRoute === routeKey;
   const setIsOpen = useCallback((open: boolean) => setOpenRoute(open ? routeKey : null), [routeKey]);
@@ -50,20 +64,37 @@ export function GlobalSearchBox({ compact = false }: { compact?: boolean }): Rea
     return [...people, ...posts, ...communities, ...jobs, ...projects].slice(0, 8);
   }, [query.data]);
 
+  function saveRecentSearch(search: string) {
+    const normalized = search.trim().slice(0, 100);
+    if (normalized.length < 2) return;
+    const next = [normalized, ...recentSearches.filter((item) => item.toLocaleLowerCase() !== normalized.toLocaleLowerCase())].slice(0, MAX_RECENT_SEARCHES);
+    setRecentSearches(next);
+    try { window.sessionStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)); } catch { /* Search still works when session storage is unavailable. */ }
+  }
+
+  function openSearch(search: string) {
+    saveRecentSearch(search);
+    setValue(search);
+    setIsOpen(false);
+    setIsExpanded(false);
+    navigate(`/search?q=${encodeURIComponent(search.trim())}`);
+  }
+
+  function clearRecentSearches() {
+    setRecentSearches([]);
+    try { window.sessionStorage.removeItem(RECENT_SEARCHES_KEY); } catch { /* The current panel is cleared even when storage is unavailable. */ }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = value.trim();
     if (q.length < 2) return;
-    setIsOpen(false);
-    setIsExpanded(false);
-    navigate(`/search?q=${encodeURIComponent(q)}`);
+    openSearch(q);
   }
   function seeAllResults() {
     const q = value.trim();
     if (q.length < 2) return;
-    setIsOpen(false);
-    setIsExpanded(false);
-    navigate(`/search?q=${encodeURIComponent(q)}`);
+    openSearch(q);
   }
 
   const input = <form onSubmit={submit} role="search" className="relative flex h-10 items-center gap-2 rounded-xl border border-line bg-page px-3 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
@@ -77,6 +108,15 @@ export function GlobalSearchBox({ compact = false }: { compact?: boolean }): Rea
     {compact ? isExpanded ? <div className="absolute right-0 top-12 z-50 w-[min(90vw,24rem)] rounded-2xl border border-line bg-surface p-3 shadow-card">{input}</div> : null : input}
     {isOpen && !compact && debounced.length >= 2 ? <SuggestionPanel query={query} suggestions={suggestions} onChoose={() => setIsOpen(false)} onSearch={seeAllResults} compact={false} /> : null}
     {isOpen && compact && isExpanded && debounced.length >= 2 ? <SuggestionPanel query={query} suggestions={suggestions} onChoose={() => { setIsOpen(false); setIsExpanded(false); }} onSearch={seeAllResults} compact /> : null}
+    {isOpen && !compact && debounced.length < 2 && recentSearches.length ? <RecentSearchPanel searches={recentSearches} onChoose={openSearch} onClear={clearRecentSearches} compact={false} /> : null}
+    {isOpen && compact && isExpanded && debounced.length < 2 && recentSearches.length ? <RecentSearchPanel searches={recentSearches} onChoose={openSearch} onClear={clearRecentSearches} compact /> : null}
+  </div>;
+}
+
+function RecentSearchPanel({ searches, onChoose, onClear, compact }: { searches: string[]; onChoose: (search: string) => void; onClear: () => void; compact: boolean }): ReactElement {
+  return <div className={cn("absolute top-[calc(100%+0.45rem)] z-50 overflow-hidden rounded-2xl border border-line bg-surface p-2 shadow-card", compact ? "right-0 w-[min(90vw,24rem)]" : "left-0 right-0")}>
+    <div className="flex items-center justify-between px-3 py-2"><h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Recent searches</h2><button type="button" onClick={onClear} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted hover:bg-page hover:text-ink"><Trash2 className="h-3.5 w-3.5" />Clear</button></div>
+    {searches.map((search) => <button key={search} type="button" onClick={() => onChoose(search)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-page"><Clock3 className="h-4 w-4 shrink-0 text-muted" /><span className="truncate">{search}</span></button>)}
   </div>;
 }
 
