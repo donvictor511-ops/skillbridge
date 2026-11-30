@@ -39,6 +39,7 @@ export interface Post {
   likesCount: number;
   reactionsCount: number;
   repostsCount: number;
+  sharesCount: number;
   reactionCounts: Record<PostReaction, number>;
   viewerReaction: PostReaction | null;
   commentsCount: number;

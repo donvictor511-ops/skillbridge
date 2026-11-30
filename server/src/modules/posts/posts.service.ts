@@ -191,6 +191,7 @@ function formatPost(
   viewerReaction: ReactionType | null = null,
   isFollowedByViewer = false,
   isBookmarkedByViewer = false,
+  sharesCount = 0,
 ) {
   const source = post.repostOf;
   const originalAuthor = source?.author;
@@ -228,6 +229,7 @@ function formatPost(
     likesCount: reactionCounts.like,
     reactionsCount: Object.values(reactionCounts).reduce((sum, count) => sum + count, 0),
     repostsCount: source?._count.reposts ?? post._count.reposts,
+    sharesCount,
     reactionCounts,
     viewerReaction,
     commentsCount: post._count.comments,
@@ -331,7 +333,7 @@ export async function listPosts(
   const page = posts.slice(0, query.limit);
 
   const postIds = page.map((post) => post.id);
-  const [viewerReactions, groupedReactions, followedAuthors, viewerBookmarks] = postIds.length ? await Promise.all([
+  const [viewerReactions, groupedReactions, followedAuthors, viewerBookmarks, sharedPosts] = postIds.length ? await Promise.all([
     viewer ? prisma.postLike.findMany({
         where: {
           userId: viewer.id,
@@ -342,7 +344,8 @@ export async function listPosts(
     prisma.postLike.groupBy({ by: ["postId", "reactionType"], where: { postId: { in: postIds } }, _count: { _all: true } }),
     viewer ? prisma.follow.findMany({ where: { followerId: viewer.id, followedId: { in: page.map((post) => post.authorId) } }, select: { followedId: true } }) : Promise.resolve([]),
     viewer ? prisma.postBookmark.findMany({ where: { userId: viewer.id, postId: { in: postIds } }, select: { postId: true } }) : Promise.resolve([]),
-  ]) : [[], [], [], []];
+    prisma.notification.groupBy({ by: ["resourceId"], where: { type: "post_shared", resourceId: { in: [...new Set(page.map((post) => post.repostOf?.id ?? post.id))] } }, _count: { _all: true } }),
+  ]) : [[], [], [], [], []];
 
   const sourceIds = page.map((post) => post.repostOf?.id ?? post.id);
   const repostedPostIds = viewer && sourceIds.length > 0
@@ -362,6 +365,7 @@ export async function listPosts(
   const repostedPostIdSet = new Set(repostedPostIds.map((repost) => repost.repostOfId));
   const followedAuthorIds = new Set(followedAuthors.map((follow) => follow.followedId));
   const bookmarkedPostIds = new Set(viewerBookmarks.map((bookmark) => bookmark.postId));
+  const sharesByPost = new Map(sharedPosts.flatMap((item) => item.resourceId ? [[item.resourceId, item._count._all] as const] : []));
 
   return {
     data: page.map((post) => formatPost(
@@ -372,6 +376,7 @@ export async function listPosts(
       viewerReactionByPost.get(post.id) ?? null,
       followedAuthorIds.has(post.author.id),
       bookmarkedPostIds.has(post.id),
+      sharesByPost.get(post.repostOf?.id ?? post.id) ?? 0,
     )),
     nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
   };
@@ -437,20 +442,22 @@ export async function listProfilePosts(authorId: string, viewer: AuthUser | unde
   const hasMore = posts.length > query.limit;
   const page = posts.slice(0, query.limit);
   const ids = page.map((post) => post.id);
-  const [reactions, grouped, reposted, authorFollow, bookmarks] = ids.length ? await Promise.all([
+  const [reactions, grouped, reposted, authorFollow, bookmarks, sharedPosts] = ids.length ? await Promise.all([
     viewer ? prisma.postLike.findMany({ where: { userId: viewer.id, postId: { in: ids } }, select: { postId: true, reactionType: true } }) : Promise.resolve([]),
     prisma.postLike.groupBy({ by: ["postId", "reactionType"], where: { postId: { in: ids } }, _count: { _all: true } }),
     viewer ? prisma.post.findMany({ where: { authorId: viewer.id, repostOfId: { in: ids } }, select: { repostOfId: true } }) : Promise.resolve([]),
     viewer && viewer.id !== authorId ? prisma.follow.findUnique({ where: { followerId_followedId: { followerId: viewer.id, followedId: authorId } }, select: { followerId: true } }) : Promise.resolve(null),
     viewer ? prisma.postBookmark.findMany({ where: { userId: viewer.id, postId: { in: ids } }, select: { postId: true } }) : Promise.resolve([]),
-  ]) : [[], [], [], null, []];
+    prisma.notification.groupBy({ by: ["resourceId"], where: { type: "post_shared", resourceId: { in: ids } }, _count: { _all: true } }),
+  ]) : [[], [], [], null, [], []];
   const byPost = new Map<string, Record<ReactionType, number>>();
   for (const id of ids) byPost.set(id, emptyReactionCounts());
   for (const row of grouped) { const count = byPost.get(row.postId); if (count) count[row.reactionType] = row._count._all; }
   const viewerReaction = new Map(reactions.map((row) => [row.postId, row.reactionType]));
   const repostedIds = new Set(reposted.map((row) => row.repostOfId).filter((id): id is string => Boolean(id)));
   const bookmarkedIds = new Set(bookmarks.map((row) => row.postId));
-  return { data: page.map((post) => formatPost(post, viewerReaction.get(post.id) === "like", repostedIds.has(post.id), byPost.get(post.id), viewerReaction.get(post.id) ?? null, Boolean(authorFollow), bookmarkedIds.has(post.id))), nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null };
+  const sharesByPost = new Map(sharedPosts.flatMap((item) => item.resourceId ? [[item.resourceId, item._count._all] as const] : []));
+  return { data: page.map((post) => formatPost(post, viewerReaction.get(post.id) === "like", repostedIds.has(post.id), byPost.get(post.id), viewerReaction.get(post.id) ?? null, Boolean(authorFollow), bookmarkedIds.has(post.id), sharesByPost.get(post.id) ?? 0)), nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null };
 }
 
 export async function createPost(authorId: string, input: CreatePostInput) {

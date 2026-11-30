@@ -568,6 +568,7 @@ export function PostCard({ post, hiddenMode = false }: PostCardProps) {
           <span className="flex items-center gap-2 text-sm text-slate-500">
             <span>{post.commentsCount} {post.commentsCount === 1 ? "comment" : "comments"}</span>
             <span aria-label={`${post.repostsCount} reposts`}>· {post.repostsCount} {post.repostsCount === 1 ? "repost" : "reposts"}</span>
+            <span aria-label={`${post.sharesCount} in-app shares`}>· {post.sharesCount} {post.sharesCount === 1 ? "share" : "shares"}</span>
             {!post.commentsEnabled ? <span className="rounded-full bg-page px-2 py-0.5 text-xs text-muted">Off</span> : null}
           </span>
         </div>
