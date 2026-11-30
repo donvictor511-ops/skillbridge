@@ -42,6 +42,7 @@ const postSelect = {
   author: {
     select: postAuthorSelect,
   },
+  mentions: { select: { userId: true, displayName: true } },
   repostOf: {
     select: {
       id: true,
@@ -50,6 +51,7 @@ const postSelect = {
       imageUrls: true,
       videoUrl: true,
       author: { select: postAuthorSelect },
+      mentions: { select: { userId: true, displayName: true } },
     },
   },
   _count: {
@@ -66,9 +68,10 @@ function postNotFound(): AppError {
 
 async function notifyPostMentions(
   tx: Prisma.TransactionClient,
-  input: { authorId: string; postId: string; content: string; mentionUserIds: string[]; mentionAllConnections?: boolean; message?: string },
+  input: { authorId: string; postId: string; content: string; mentionTargets: PostMentionTarget[]; mentionAllConnections?: boolean; message?: string },
 ): Promise<void> {
-  const mentionedUserIds = new Set(input.mentionUserIds);
+  const mentionedUserIds = new Set(input.mentionTargets.map(({ userId }) => userId));
+  const allConnectionUserIds = new Set<string>();
   if (input.mentionAllConnections) {
     const acceptedConnections = await tx.connection.findMany({
       where: {
@@ -78,9 +81,9 @@ async function notifyPostMentions(
       select: { userLowId: true, userHighId: true },
     });
     for (const connection of acceptedConnections) {
-      mentionedUserIds.add(
-        connection.userLowId === input.authorId ? connection.userHighId : connection.userLowId,
-      );
+      const userId = connection.userLowId === input.authorId ? connection.userHighId : connection.userLowId;
+      mentionedUserIds.add(userId);
+      allConnectionUserIds.add(userId);
     }
   }
   const mentionIds = [...mentionedUserIds].filter((userId) => userId !== input.authorId);
@@ -98,7 +101,7 @@ async function notifyPostMentions(
   });
   for (const user of users) {
     const displayName = user.profile?.displayName.trim();
-    if (!displayName || (!input.mentionAllConnections && !input.content.toLowerCase().includes(`@${displayName}`.toLowerCase()))) continue;
+    if (!displayName || (!allConnectionUserIds.has(user.id) && !input.content.toLowerCase().includes(`@${displayName}`.toLowerCase()))) continue;
     const canViewPost = await tx.post.findFirst({
       where: { id: input.postId, moderationStatus: "published", AND: [visiblePostWhere(user.id)] },
       select: { id: true },
@@ -108,6 +111,37 @@ async function notifyPostMentions(
       data: { recipientId: user.id, actorId: input.authorId, type: "post_mention", message: input.message ?? "mentioned you in a post.", resourceId: input.postId },
     });
   }
+}
+
+interface PostMentionTarget {
+  userId: string;
+  displayName: string;
+}
+
+function contentMentionsDisplayName(content: string, displayName: string): boolean {
+  const escapedName = displayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|\\s)@${escapedName}(?=$|[^\\p{L}\\p{N}_])`, "iu").test(content);
+}
+
+async function resolvePostMentionTargets(
+  tx: Prisma.TransactionClient,
+  authorId: string,
+  content: string,
+  mentionUserIds: string[],
+): Promise<PostMentionTarget[]> {
+  const userIds = [...new Set(mentionUserIds)].filter((userId) => userId !== authorId);
+  if (!userIds.length) return [];
+
+  const users = await tx.user.findMany({
+    where: { id: { in: userIds }, onboardedAt: { not: null } },
+    select: { id: true, profile: { select: { displayName: true } } },
+  });
+  return users.flatMap((user) => {
+    const displayName = user.profile?.displayName.trim();
+    return displayName && contentMentionsDisplayName(content, displayName)
+      ? [{ userId: user.id, displayName }]
+      : [];
+  });
 }
 
 async function findAccessiblePost(
@@ -159,6 +193,7 @@ function formatPost(
   return {
     id: post.id,
     content: source?.content ?? post.content,
+    mentions: source?.mentions ?? post.mentions,
     moderationStatus: post.moderationStatus,
     imageUrl: source?.imageUrl ?? post.imageUrl,
     imageUrls: source?.imageUrls?.length ? source.imageUrls : post.imageUrls.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : [],
@@ -372,6 +407,7 @@ export async function listProfilePosts(authorId: string, viewer: AuthUser | unde
 export async function createPost(authorId: string, input: CreatePostInput) {
   const assessment = await assessContent(authorId, input.content, "post");
   const post = await prisma.$transaction(async (tx) => {
+    const mentionTargets = await resolvePostMentionTargets(tx, authorId, input.content, input.mentionUserIds);
     const created = await tx.post.create({
       data: {
         authorId,
@@ -381,11 +417,12 @@ export async function createPost(authorId: string, input: CreatePostInput) {
         imageUrls: input.imageUrls ?? (input.imageUrl ? [input.imageUrl] : []),
         videoUrl: input.videoUrl ?? null,
         moderationStatus: assessment.status,
+        ...(mentionTargets.length ? { mentions: { createMany: { data: mentionTargets } } } : {}),
       },
       select: postSelect,
     });
     if (assessment.status === "published") {
-      await notifyPostMentions(tx, { authorId, postId: created.id, content: input.content, mentionUserIds: input.mentionUserIds });
+      await notifyPostMentions(tx, { authorId, postId: created.id, content: input.content, mentionTargets });
     }
     await saveModerationCase(tx, { contentType: "post", contentId: created.id, authorId, content: input.content }, assessment);
     return created;
@@ -444,6 +481,7 @@ export async function publishPostDraft(userId: string, draftId: string) {
     if (claim.count !== 1) {
       throw new AppError(409, "POST_DRAFT_CHANGED", "This draft changed while it was publishing. Review it and try again.");
     }
+    const mentionTargets = await resolvePostMentionTargets(tx, userId, draft.content, draft.mentionUserIds);
     const created = await tx.post.create({
       data: {
         authorId: userId,
@@ -453,11 +491,12 @@ export async function publishPostDraft(userId: string, draftId: string) {
         imageUrls: draft.imageUrls,
         videoUrl: draft.videoUrl,
         moderationStatus: assessment.status,
+        ...(mentionTargets.length ? { mentions: { createMany: { data: mentionTargets } } } : {}),
       },
       select: postSelect,
     });
     if (assessment.status === "published") {
-      await notifyPostMentions(tx, { authorId: userId, postId: created.id, content: draft.content, mentionUserIds: draft.mentionUserIds });
+      await notifyPostMentions(tx, { authorId: userId, postId: created.id, content: draft.content, mentionTargets });
     }
     await saveModerationCase(tx, { contentType: "post", contentId: created.id, authorId: userId, content: draft.content }, assessment);
     return created;
@@ -706,6 +745,7 @@ const commentSelect = {
   author: {
     select: postAuthorSelect,
   },
+  mentions: { select: { userId: true, displayName: true } },
 } satisfies Prisma.PostCommentSelect;
 
 function formatComment(
@@ -717,6 +757,7 @@ function formatComment(
     id: comment.id,
     parentCommentId: comment.parentCommentId,
     content: comment.content,
+    mentions: comment.mentions,
     moderationStatus: comment.moderationStatus,
     imageUrl: comment.imageUrl,
     videoUrl: comment.videoUrl,
@@ -778,6 +819,7 @@ export async function createComment(
   const assessment = await assessContent(authorId, input.content, "comment");
 
   const comment = await prisma.$transaction(async (tx) => {
+    const mentionTargets = await resolvePostMentionTargets(tx, authorId, input.content, input.mentionUserIds);
     const createdComment = await tx.postComment.create({
       data: {
         postId,
@@ -787,6 +829,7 @@ export async function createComment(
         moderationStatus: assessment.status,
         imageUrl: input.imageUrl ?? null,
         videoUrl: input.videoUrl ?? null,
+        ...(mentionTargets.length ? { mentions: { createMany: { data: mentionTargets } } } : {}),
       },
       select: commentSelect,
     });
@@ -794,7 +837,7 @@ export async function createComment(
     await saveModerationCase(tx, { contentType: "comment", contentId: createdComment.id, authorId, content: input.content }, assessment);
 
     if (assessment.status === "published") {
-      await notifyPostMentions(tx, { authorId, postId, content: input.content, mentionUserIds: input.mentionUserIds, mentionAllConnections: input.mentionAllConnections, message: "mentioned you in a comment." });
+      await notifyPostMentions(tx, { authorId, postId, content: input.content, mentionTargets, mentionAllConnections: input.mentionAllConnections, message: "mentioned you in a comment." });
       const notificationTargets = new Map<string, string>();
       if (parentComment && parentComment.authorId !== authorId) notificationTargets.set(parentComment.authorId, "replied to your comment.");
       if (!parentComment && post.authorId !== authorId) notificationTargets.set(post.authorId, "commented on your post.");

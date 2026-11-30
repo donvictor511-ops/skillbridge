@@ -9,9 +9,15 @@ export interface PostAuthor {
 export type PostReaction = "like" | "love" | "celebrate" | "support" | "insightful";
 export type PostVisibility = "public" | "connections" | "private";
 
+export interface PostMention {
+  userId: string;
+  displayName: string;
+}
+
 export interface Post {
   id: string;
   content: string;
+  mentions: PostMention[];
   visibility: PostVisibility;
   isPinned: boolean;
   imageUrl: string | null;
@@ -56,6 +62,7 @@ export interface PostComment {
   id: string;
   parentCommentId: string | null;
   content: string;
+  mentions: PostMention[];
   imageUrl: string | null;
   videoUrl: string | null;
   createdAt: string;

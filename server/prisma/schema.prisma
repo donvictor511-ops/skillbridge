@@ -269,11 +269,13 @@ model User {
   notificationsReceived   Notification[]            @relation("NotificationRecipient")
   notificationsSent       Notification[]            @relation("NotificationActor")
   posts                   Post[]
+  postMentions            PostMention[]
   postDrafts              PostDraft[]
   postLikes               PostLike[]
   postCommentLikes        PostCommentLike[]
   postBookmarks           PostBookmark[]
   postComments            PostComment[]
+  commentMentions         PostCommentMention[]
   notificationPreference  NotificationPreference?
   notificationDevices     NotificationDevice[]
   presenceSessions       PresenceSession[]
@@ -849,6 +851,7 @@ model Post {
   reposts  Post[]        @relation("PostReposts")
   likes    PostLike[]
   comments PostComment[]
+  mentions PostMention[]
   reports  PostReport[]
   bookmarks PostBookmark[]
 
@@ -903,6 +906,20 @@ model PostBookmark {
   @@map("post_bookmarks")
 }
 
+model PostMention {
+  postId      String   @map("post_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  displayName String   @map("display_name") @db.VarChar(80)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("post_mentions")
+}
+
 model PostComment {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   postId    String   @map("post_id") @db.Uuid
@@ -921,11 +938,26 @@ model PostComment {
   replies PostComment[] @relation("CommentReplies")
   reports PostReport[]
   likes PostCommentLike[]
+  mentions PostCommentMention[]
 
   @@index([postId, createdAt])
   @@index([parentCommentId, createdAt])
   @@index([authorId])
   @@map("post_comments")
+}
+
+model PostCommentMention {
+  commentId   String   @map("comment_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  displayName String   @map("display_name") @db.VarChar(80)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  comment PostComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+  @@map("post_comment_mentions")
 }
 
 model PostCommentLike {

@@ -31,6 +31,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Added a server-side origin check for browser mutations, with unit coverage for allowed, rejected, safe-method, and non-browser cases.
 - Added per-user mute controls to profile actions. Muted users’ posts and reposts are filtered from the main feed, and muted authors are omitted from post and comment search results.
 - Added selected-person @mentions to posts, drafts, and comments, with in-app and background notifications that respect each recipient’s mention preference and post visibility.
+- Stored selected mention targets in relational tables and linked their names to profiles in posts and comments; hashtag links now work in comments as well as posts.
 - Added a Privacy & safety settings page where members can review and undo their blocks and mutes.
 - Added a weekly trending-hashtag panel to Discover, ranked by distinct public posts and filtered through post visibility, blocks, and mutes.
 - Increased the shared Axios timeout from 10 to 70 seconds so the first request can survive the Render Free instance's observed cold start.

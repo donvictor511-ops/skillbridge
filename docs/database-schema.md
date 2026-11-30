@@ -26,6 +26,19 @@ creates the moderated post, so a repeated publish request cannot create a
 second post. The additive migration `20261128130000_add_post_drafts` depends on
 the post audience migration above.
 
+## Post and comment mentions (2026-11-30)
+
+`post_mentions` and `post_comment_mentions` link selected mention targets to
+their content with cascading foreign keys. Each row stores the display-name
+snapshot that appeared in the text, so a later profile rename does not break the
+profile link. The additive migration
+`20261130150000_add_post_and_comment_mentions` creates both join tables. New
+selected mentions are linked; existing content is not backfilled because its
+original selected target cannot be reliably reconstructed from text alone.
+
+Apply this migration from `server/` with `npm run db:deploy` when the change is
+ready to deploy.
+
 ## users
 
 | Column        | Type      | Rules                                  |
