@@ -9,7 +9,7 @@ import {
   updateMySkills,
 } from "./profile.controller";
 import { uploadMyProfileImage } from "./profile.upload.controller";
-import { blockProfileUser, muteProfileUser, reportProfileUser, unblockProfileUser, unmuteProfileUser } from "./profile.moderation.controller";
+import { blockProfileUser, listBlockedProfileUsers, listMutedProfileUsers, muteProfileUser, reportProfileUser, unblockProfileUser, unmuteProfileUser } from "./profile.moderation.controller";
 import {
   createProjectHandler,
   deleteBusinessHandler,
@@ -42,6 +42,8 @@ profileRouter.use((_req, res, next) => {
 // IMPORTANT: the "/me" routes MUST come before "/:userId". Otherwise Express
 // would treat the word "me" as a user id.
 profileRouter.get("/me", requireAuth, getMyProfile);
+profileRouter.get("/me/blocks", requireAuth, listBlockedProfileUsers);
+profileRouter.get("/me/mutes", requireAuth, listMutedProfileUsers);
 profileRouter.patch("/me", requireAuth, requireWriteAccess, updateMyProfile);
 profileRouter.put("/me/skills", requireAuth, requireWriteAccess, updateMySkills);
 

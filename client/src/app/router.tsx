@@ -25,6 +25,7 @@ import ConnectionsPage from "../pages/ConnectionsPage";
 import { PostsFeedPage } from "../features/posts/PostsFeedPage";
 import { SavedPostsPage } from "../features/posts/SavedPostsPage";
 import { NotificationSettingsPage } from "../features/notifications/NotificationSettingsPage";
+import { PrivacySafetySettingsPage } from "../features/profiles/PrivacySafetySettingsPage";
 import { NotificationsPage } from "../features/notifications/NotificationsPage";
 import { MessagesPage } from "../features/messages/MessagesPage";
 import { CommunitiesPage } from "../features/communities/CommunitiesPage";
@@ -73,6 +74,7 @@ export const router = createBrowserRouter([
                   { path: paths.posts, element: <PostsFeedPage /> },
                   { path: paths.savedPosts, element: <SavedPostsPage /> },
                   { path: paths.notificationSettings, element: <NotificationSettingsPage /> },
+                  { path: paths.privacySettings, element: <PrivacySafetySettingsPage /> },
                   { path: paths.notifications, element: <NotificationsPage /> },
                   { path: paths.dashboard, element: <DashboardPage /> },
                   { path: paths.discover, element: <DiscoverPage /> },

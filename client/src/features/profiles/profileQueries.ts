@@ -6,6 +6,7 @@ import type { PostsFeedResponse } from "../posts/posts.types";
 
 export const profileKeys = {
   me: [...profileRootKey, "me"] as const,
+  safety: [...profileRootKey, "safety"] as const,
   detail: (userId: string) => [...profileRootKey, "detail", userId] as const,
   posts: (userId: string) => [...profileRootKey, "posts", userId] as const,
 };

@@ -72,6 +72,37 @@ export async function unmuteProfileUser(req: Request, res: Response): Promise<vo
   res.status(200).json({ data: { muted: false } });
 }
 
+function safetyListItem(user: { id: string; profile: { displayName: string; avatarUrl: string | null } | null }, createdAt: Date) {
+  return {
+    userId: user.id,
+    displayName: user.profile?.displayName ?? "SkillBridge member",
+    avatarUrl: user.profile?.avatarUrl ?? null,
+    createdAt: createdAt.toISOString(),
+  };
+}
+
+export async function listBlockedProfileUsers(req: Request, res: Response): Promise<void> {
+  const viewer = getSessionUser(req);
+  const rows = await prisma.userBlock.findMany({
+    where: { blockerId: viewer.id },
+    orderBy: [{ createdAt: "desc" }, { blockedId: "asc" }],
+    select: { createdAt: true, blocked: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
+  });
+  markNotCacheable(res);
+  res.status(200).json({ data: { users: rows.map((row) => safetyListItem(row.blocked, row.createdAt)) } });
+}
+
+export async function listMutedProfileUsers(req: Request, res: Response): Promise<void> {
+  const viewer = getSessionUser(req);
+  const rows = await prisma.userMute.findMany({
+    where: { muterId: viewer.id },
+    orderBy: [{ createdAt: "desc" }, { mutedId: "asc" }],
+    select: { createdAt: true, muted: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
+  });
+  markNotCacheable(res);
+  res.status(200).json({ data: { users: rows.map((row) => safetyListItem(row.muted, row.createdAt)) } });
+}
+
 export async function reportProfileUser(req: Request, res: Response): Promise<void> {
   const viewer = getSessionUser(req);
   const reportedUserId = targetId(req);

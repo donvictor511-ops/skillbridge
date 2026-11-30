@@ -8,6 +8,13 @@ interface ProfileResponseData<T> {
 
 export type ProfileImageType = "avatar" | "cover";
 
+export interface PrivacyListUser {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
 interface ProfileImageResponse {
   imageUrl: string;
   imageType: ProfileImageType;
@@ -40,6 +47,20 @@ export async function setProfileUserMuted(userId: string, muted: boolean): Promi
   const path = `/profiles/${encodeURIComponent(userId)}/mute`;
   if (muted) await apiClient.post(path);
   else await apiClient.delete(path);
+}
+
+export async function getBlockedProfileUsers(): Promise<PrivacyListUser[]> {
+  const response = await apiClient.get<ApiSuccessResponse<{ users: PrivacyListUser[] }>>("/profiles/me/blocks");
+  return response.data.data.users;
+}
+
+export async function getMutedProfileUsers(): Promise<PrivacyListUser[]> {
+  const response = await apiClient.get<ApiSuccessResponse<{ users: PrivacyListUser[] }>>("/profiles/me/mutes");
+  return response.data.data.users;
+}
+
+export async function unblockProfileUser(userId: string): Promise<void> {
+  await apiClient.delete(`/profiles/${encodeURIComponent(userId)}/block`);
 }
 
 export async function reportProfileUser(

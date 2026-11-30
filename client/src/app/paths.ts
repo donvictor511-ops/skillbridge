@@ -9,6 +9,7 @@ export const paths = {
   posts: "/posts",
   savedPosts: "/posts/saved",
   notificationSettings: "/settings/notifications",
+  privacySettings: "/settings/privacy",
   notifications: "/notifications",
   discover: "/discover",
   search: "/search",
