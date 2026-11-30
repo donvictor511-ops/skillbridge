@@ -3,12 +3,12 @@ import type { FormEvent, ReactElement } from "react";
 import { isAxiosError } from "axios";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
-import { Archive, ChevronLeft, Copy, MessageCircle, MoreVertical, Send, Trash2, Phone, Video, PhoneCall, PhoneMissed, ImagePlus, X, Maximize2, Reply, SmilePlus } from "lucide-react";
+import { Archive, ChevronLeft, Copy, MessageCircle, MoreVertical, Send, Trash2, Phone, Video, PhoneCall, PhoneMissed, ImagePlus, X, Maximize2, Reply, SmilePlus, Search, LoaderCircle } from "lucide-react";
 
 import { profilePath } from "../../app/paths";
 import { Avatar, Button, Card, ErrorMessage } from "../../components/ui";
 import { useCurrentUser } from "../auth/authQueries";
-import { useConversation, useConversationCalls, useConversations, useMessageHistory, useMessagingActions } from "./messagesQueries";
+import { useConversation, useConversationCalls, useConversations, useMessageHistory, useMessageSearch, useMessagingActions } from "./messagesQueries";
 import type { ConversationCall, ConversationSummary, MessageItem } from "./messages.types";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { startCall } from "../calls/callsService";
@@ -66,6 +66,13 @@ export function MessagesPage(): ReactElement {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const [searchPanelOpen, setSearchPanelOpen] = useState(false);
+  const [messageSearchDraft, setMessageSearchDraft] = useState("");
+  const [messageSearchTerm, setMessageSearchTerm] = useState("");
+  const [messageSearchError, setMessageSearchError] = useState<string | null>(null);
+  const [jumpMessageId, setJumpMessageId] = useState<string | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+  const [loadingSearchMessageId, setLoadingSearchMessageId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -91,6 +98,7 @@ export function MessagesPage(): ReactElement {
   const detail = useConversation(selectedId);
   const callHistory = useConversationCalls(selectedId);
   const history = useMessageHistory(selectedId);
+  const messageSearch = useMessageSearch(selectedId, messageSearchTerm);
   const actions = useMessagingActions();
   const conversations = useMemo(() => list.data?.pages.flatMap((page) => page.data) ?? [], [list.data]);
 
@@ -113,6 +121,16 @@ export function MessagesPage(): ReactElement {
     () => history.data?.pages.slice().reverse().flatMap((page) => page.data) ?? [],
     [history.data],
   );
+  useEffect(() => {
+    if (!jumpMessageId || !messages.some((message) => message.id === jumpMessageId)) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`message-${jumpMessageId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedMessageId(jumpMessageId);
+      setJumpMessageId(null);
+      window.setTimeout(() => setHighlightedMessageId((current) => current === jumpMessageId ? null : current), 2200);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [jumpMessageId, messages]);
   const latestMessageId = messages.at(-1)?.id;
   const calls = callHistory.data ?? [];
   const latestCallId = calls[0]?.id;
@@ -120,6 +138,39 @@ export function MessagesPage(): ReactElement {
     ...messages.map((item) => ({ type: "message" as const, item })),
     ...calls.map((item) => ({ type: "call" as const, item })),
   ].sort((left, right) => Date.parse(left.item.createdAt) - Date.parse(right.item.createdAt)), [messages, calls]);
+
+  async function jumpToSearchResult(messageId: string) {
+    setMessageSearchError(null);
+    if (messages.some((message) => message.id === messageId)) {
+      setSearchPanelOpen(false);
+      setJumpMessageId(messageId);
+      return;
+    }
+    setLoadingSearchMessageId(messageId);
+    try {
+      let pageData = history.data;
+      if (!pageData) pageData = (await history.refetch()).data;
+      let found = pageData?.pages.some((page) => page.data.some((message) => message.id === messageId)) ?? false;
+      let canLoadMore = Boolean(pageData?.pages.at(-1)?.nextCursor);
+      while (!found && canLoadMore) {
+        const nextPage = await history.fetchNextPage();
+        if (nextPage.isError) throw nextPage.error;
+        pageData = nextPage.data;
+        found = pageData?.pages.some((page) => page.data.some((message) => message.id === messageId)) ?? false;
+        canLoadMore = nextPage.hasNextPage;
+      }
+      if (!found) {
+        setMessageSearchError("That message is no longer available in this conversation.");
+        return;
+      }
+      setSearchPanelOpen(false);
+      setJumpMessageId(messageId);
+    } catch {
+      setMessageSearchError("Could not load older messages. Please try again.");
+    } finally {
+      setLoadingSearchMessageId(null);
+    }
+  }
 
   useEffect(() => {
     if (selectedId) actions.read.mutate(selectedId);
@@ -410,10 +461,30 @@ export function MessagesPage(): ReactElement {
                   </div>
                   <button type="button" onClick={() => void call("audio")} disabled={startingCall} aria-label="Start voice call" title="Voice call" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-page hover:text-brand disabled:opacity-50"><Phone className="h-4 w-4" /></button>
                   <button type="button" onClick={() => void call("video")} disabled={startingCall} aria-label="Start video call" title="Video call" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-page hover:text-brand disabled:opacity-50"><Video className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => { setSearchPanelOpen((open) => !open); setMessageSearchError(null); }} aria-expanded={searchPanelOpen} aria-label={searchPanelOpen ? "Close message search" : "Search this conversation"} title="Search this conversation" className={`grid h-9 w-9 place-items-center rounded-full hover:bg-page ${searchPanelOpen ? "text-brand" : "text-muted hover:text-brand"}`}><Search className="h-4 w-4" /></button>
                   <Button size="sm" variant="secondary" className="h-9 w-9 px-0 sm:h-10 sm:w-auto sm:px-3" onClick={() => archived ? actions.restore.mutate(selectedId) : actions.archive.mutate(selectedId)}>
                     <Archive className="h-4 w-4 sm:mr-1" /><span className="sr-only sm:not-sr-only">{archived ? "Restore" : "Archive"}</span>
                   </Button>
                 </header>
+
+                {searchPanelOpen ? <section aria-label="Search messages" className="shrink-0 border-b border-line bg-page/70 p-3 sm:p-4">
+                  <form role="search" onSubmit={(event) => { event.preventDefault(); setMessageSearchError(null); setMessageSearchTerm(messageSearchDraft.trim()); }} className="flex gap-2">
+                    <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15"><Search className="h-4 w-4 shrink-0 text-muted" /><span className="sr-only">Search messages in this conversation</span><input type="search" value={messageSearchDraft} onChange={(event) => setMessageSearchDraft(event.target.value)} placeholder="Search messages…" maxLength={100} className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none" /></label>
+                    <button type="submit" disabled={messageSearchDraft.trim().length < 2} className="rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-strong disabled:opacity-50">Search</button>
+                    <button type="button" onClick={() => { setSearchPanelOpen(false); setMessageSearchDraft(""); setMessageSearchTerm(""); setMessageSearchError(null); }} aria-label="Close message search" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface"><X className="h-4 w-4" /></button>
+                  </form>
+                  {messageSearchError ? <p role="alert" className="mt-2 text-sm text-danger-strong">{messageSearchError}</p> : null}
+                  {messageSearchTerm.length >= 2 ? <div className="mt-3 max-h-52 overflow-y-auto rounded-xl border border-line bg-surface" aria-live="polite">
+                    {messageSearch.isPending || messageSearch.isFetching ? <p className="p-3 text-sm text-muted">Searching messages…</p> : null}
+                    {messageSearch.isError ? <p role="alert" className="p-3 text-sm text-danger-strong">Could not search this conversation. Please try again.</p> : null}
+                    {messageSearch.isSuccess && messageSearch.data.length === 0 ? <p className="p-3 text-sm text-muted">No matching messages found.</p> : null}
+                    {messageSearch.data?.map((message) => <button key={message.id} type="button" onClick={() => void jumpToSearchResult(message.id)} disabled={Boolean(loadingSearchMessageId)} className="flex w-full items-start gap-3 border-b border-line px-3 py-2.5 text-left last:border-b-0 hover:bg-page disabled:opacity-60">
+                      <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold text-navy">{message.sender.displayName}</span><time dateTime={message.createdAt} className="shrink-0 text-[11px] text-muted">{stamp(message.createdAt)}</time></span><span className="mt-1 line-clamp-2 block whitespace-pre-wrap break-words text-sm text-ink">{message.content || (message.mediaType === "audio" ? "Voice message" : message.mediaType === "video" ? "Video" : message.mediaType === "image" ? "Photo" : "Message")}</span></span>
+                      {loadingSearchMessageId === message.id ? <LoaderCircle className="mt-1 h-4 w-4 shrink-0 animate-spin text-brand" /> : null}
+                    </button>)}
+                    {messageSearch.isSuccess && messageSearch.data.length === 20 ? <p className="p-2 text-center text-xs text-muted">Showing the 20 most recent matches.</p> : null}
+                  </div> : <p className="mt-2 text-xs text-muted">Enter at least two characters to search message text.</p>}
+                </section> : null}
 
                 <div ref={historyPaneRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 sm:p-4">
                   {history.hasNextPage ? <button type="button" className="mx-auto block text-sm text-brand" onClick={() => void loadOlderMessages()}>Load older messages</button> : null}
@@ -434,7 +505,7 @@ export function MessagesPage(): ReactElement {
                     const isMine = message.senderId === user?.id;
                     const menuOpen = activeMenuId === message.id;
                     return (
-                      <div id={`message-${message.id}`} key={message.id} className={`group flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"}`}>
+                      <div id={`message-${message.id}`} key={message.id} className={`group flex items-end gap-2 rounded-xl transition-shadow ${highlightedMessageId === message.id ? "ring-2 ring-brand ring-offset-2" : ""} ${isMine ? "justify-end" : "justify-start"}`}>
                         <div className="relative max-w-[85%]">
                           <div className={`rounded-card px-4 py-2 ${isMine ? "bg-brand text-white" : "bg-page text-ink"}`}>
                             {editingId === message.id ? <div className="min-w-52"><textarea aria-label="Edit message" value={editDraft} onChange={(event) => setEditDraft(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" /><div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => setEditingId(null)} className="text-xs underline">Cancel</button><button type="button" onClick={() => void saveEdit(message.id)} disabled={actions.update.isPending} className="text-xs font-semibold underline">Save</button></div></div> : null}

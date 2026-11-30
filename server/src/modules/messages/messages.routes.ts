@@ -22,6 +22,7 @@ messagesRouter.get("/conversations/:conversationId/calls", controller.conversati
 messagesRouter.patch("/conversations/:conversationId/read", controller.readConversation);
 messagesRouter.delete("/conversations/:conversationId", controller.deleteConversation);
 messagesRouter.patch("/conversations/:conversationId/restore", controller.restore);
+messagesRouter.get("/conversations/:conversationId/messages/search", controller.searchMessages);
 messagesRouter.get("/conversations/:conversationId/messages", controller.messageHistory);
 messagesRouter.post("/conversations/:conversationId/messages", requireWriteAccess, controller.createMessage);
 messagesRouter.delete("/conversations/:conversationId/messages/:messageId", controller.removeMessage);

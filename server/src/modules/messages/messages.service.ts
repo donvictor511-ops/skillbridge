@@ -506,6 +506,23 @@ export async function getMessageHistory(
   };
 }
 
+export async function searchMessageHistory(conversationId: string, userId: string, query: string) {
+  const conversation = await findConversationRow(conversationId, userId);
+  const messages = await prisma.message.findMany({
+    where: {
+      conversationId,
+      deletedAt: null,
+      ...(conversation.userLowId === userId ? { deletedForLowAt: null } : { deletedForHighAt: null }),
+      content: { contains: query.trim(), mode: "insensitive" },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 20,
+    select: messageSelect,
+  });
+  const otherLastReadAt = conversation.participants.find((participant) => participant.userId !== userId)?.lastReadAt ?? null;
+  return messages.map((message) => formatMessage(message, otherLastReadAt, userId));
+}
+
 export async function sendMessage(
   conversationId: string,
   senderId: string,

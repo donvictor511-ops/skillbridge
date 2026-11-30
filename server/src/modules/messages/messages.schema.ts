@@ -30,6 +30,7 @@ export const messageListQuerySchema = z.object({
   cursor: uuidSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(40),
 });
+export const messageSearchQuerySchema = z.object({ q: z.string().trim().min(2).max(100) });
 
 export const createMessageSchema = z.object({
   content: z.string().trim().max(5000).default(""),

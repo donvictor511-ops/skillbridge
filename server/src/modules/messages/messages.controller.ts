@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { AppError } from "../../utils/appError";
 import {
-  archiveConversation, createOrGetConversation, deleteMessage,
+  archiveConversation, createOrGetConversation, deleteMessage, searchMessageHistory,
   editMessage as editMessageService, getConversation, getMessageHistory, listConversationCalls, getUnreadMessageCount,
   listConversations, markConversationRead, restoreConversation, sendMessage, toggleMessageReaction,
 } from "./messages.service";
@@ -20,6 +20,7 @@ import {
   createMessageSchema, messageListQuerySchema, messageParamsSchema,
   deleteMessageSchema, updateMessageSchema,
   messageReactionSchema,
+  messageSearchQuerySchema,
   messageTypingSchema, presenceHeartbeatSchema,
 } from "./messages.schema";
 
@@ -134,6 +135,10 @@ export async function conversationCalls(req: Request, res: Response): Promise<vo
 export async function messageHistory(req: Request, res: Response): Promise<void> {
   const { conversationId } = conversationParamsSchema.parse(req.params);
   res.json(await getMessageHistory(conversationId, user(req).id, messageListQuerySchema.parse(req.query)));
+}
+export async function searchMessages(req: Request, res: Response): Promise<void> {
+  const { conversationId } = conversationParamsSchema.parse(req.params);
+  res.json({ data: await searchMessageHistory(conversationId, user(req).id, messageSearchQuerySchema.parse(req.query).q) });
 }
 export async function createMessage(req: Request, res: Response): Promise<void> {
   const { conversationId } = conversationParamsSchema.parse(req.params);

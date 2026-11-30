@@ -40,6 +40,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Added session-only recent searches to global search, with a clear-history control.
 - Added counts for posts shared directly with connections, alongside repost counts.
 - Added paginated global search results with previous/next navigation across each searchable source.
+- Added authenticated conversation message search with direct navigation to older matching messages.
 - Added post link previews with server-side HTTPS, public-address, redirect, response-size, and timeout checks; previews show page metadata in the composer and feed.
   - Added persistent per-member post hiding. Hidden posts leave the feed and can be reviewed and restored from Privacy and safety settings.
 - Added the additive `20261130160000_add_post_comment_controls` migration with a default that keeps existing posts open to comments.

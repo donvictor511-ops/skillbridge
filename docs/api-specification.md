@@ -3,6 +3,10 @@
 Base path: `/api/v1`. Success: `{ "data": ... }`.
 Error: `{ "error": { "code", "message", "details?" } }`.
 
+## GET /messages/conversations/:conversationId/messages/search?q={term}
+
+Authenticated conversation participants only. Searches non-deleted message text in the selected conversation and returns up to the 20 most recent matches. Messages deleted for the current member are excluded.
+
 ## GET /search?q={term}&page={page}
 
 Authenticated and available after onboarding. Searches visible profiles and skills, published posts and comments, member-visible community discussions, communities, open jobs, and active projects. Returns up to five matches per source with `page` and `hasMore` for pagination. Page defaults to 1 and is limited to 100. Private or held content is excluded.
