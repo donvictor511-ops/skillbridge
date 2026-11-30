@@ -21,6 +21,7 @@ import { uploadPostMedia } from "./postsService";
 
 import type { PostComment } from "./posts.types";
 import { ContentReportButton } from "./ContentReportButton";
+import { PostContent } from "./PostContent";
 
 interface CommentSectionProps {
   postId: string;
@@ -408,7 +409,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
                 <Textarea label="Edit comment" value={editContent} onChange={(event) => setEditContent(event.target.value)} rows={2} maxLength={MAX_COMMENT_LENGTH} />
                 <div className="flex gap-2"><Button size="sm" onClick={() => void handleUpdateComment(comment.id)} loading={updateMutation.isPending} disabled={!editContent.trim() || editContent.length > MAX_COMMENT_LENGTH}>Save</Button><Button size="sm" variant="secondary" onClick={cancelEditing} disabled={updateMutation.isPending}>Cancel</Button></div>
                 {updateMutation.isError ? <p role="alert" className="text-sm text-red-600">{getErrorMessage(updateMutation.error, "Unable to update this comment.")}</p> : null}
-              </div> : <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">{comment.content}</p>}
+              </div> : <PostContent content={comment.content} className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800" />}
               {comment.imageUrl ? <img src={comment.imageUrl} alt="Comment attachment" loading="lazy" className="mt-3 max-h-72 w-full rounded-lg object-contain" /> : null}
               {comment.videoUrl ? <video controls preload="metadata" playsInline className="mt-3 max-h-72 w-full rounded-lg bg-black"><source src={comment.videoUrl} />Your browser does not support video playback.</video> : null}
             </div>

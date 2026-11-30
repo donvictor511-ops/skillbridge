@@ -21,6 +21,7 @@ import {
   useTogglePostBookmark,
 } from "./postsQueries";
 import { CommentSection } from "./CommentSection";
+import { PostContent } from "./PostContent";
 import { ContentReportButton } from "./ContentReportButton";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
 import { apiClient } from "../../services/apiClient";
@@ -137,12 +138,6 @@ export function PostCard({ post }: PostCardProps) {
 
   const encodedPostUrl = encodeURIComponent(postUrl);
   const encodedShareText = encodeURIComponent(post.content.slice(0, 240));
-
-  function renderPostContent(content: string) {
-    return content.split(/(#[\p{L}\p{N}_]{2,})/gu).map((part, index) => part.startsWith("#")
-      ? <Link key={`${part}-${index}`} to={`${paths.search}?q=${encodeURIComponent(part)}`} className="font-medium text-brand hover:underline">{part}</Link>
-      : <span key={index}>{part}</span>);
-  }
 
   async function handleLike() {
     try {
@@ -426,7 +421,7 @@ export function PostCard({ post }: PostCardProps) {
               )}
             </div>
           ) : (
-            <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{renderPostContent(post.content)}</p>
+            <PostContent content={post.content} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" />
           )}
 
           {!isEditing && (post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []).length > 0 ? (
