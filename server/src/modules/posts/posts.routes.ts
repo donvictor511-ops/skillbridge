@@ -31,6 +31,8 @@ import {
   setPostPinned,
   getPostLinkPreview,
   limitPostLinkPreview,
+  hidePost,
+  unhidePost,
 } from "./posts.controller";
 import { uploadSinglePostMedia } from "../../middleware/uploadPostMedia";
 import { uploadPostMediaController } from "./posts.media.controller";
@@ -72,6 +74,8 @@ postsRouter.delete("/:postId/likes", requireWriteAccess, unlikePost);
 postsRouter.patch("/:postId/reactions", requireWriteAccess, reactToPost);
 postsRouter.put("/:postId/bookmark", requireWriteAccess, savePostBookmark);
 postsRouter.delete("/:postId/bookmark", requireWriteAccess, removePostBookmark);
+postsRouter.post("/:postId/hide", requireWriteAccess, hidePost);
+postsRouter.delete("/:postId/hide", requireWriteAccess, unhidePost);
 postsRouter.post("/:postId/shares", requireWriteAccess, sharePostWithConnection);
 postsRouter.post("/:postId/reposts", requireWriteAccess, createRepost);
 postsRouter.delete("/:postId/reposts", requireWriteAccess, removeRepost);

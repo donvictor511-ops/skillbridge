@@ -19,6 +19,7 @@ import {
   useUndoRepost,
   useReactToPost,
   useTogglePostBookmark,
+  useHidePost,
 } from "./postsQueries";
 import { CommentSection } from "./CommentSection";
 import { PostContent } from "./PostContent";
@@ -185,6 +186,7 @@ export function PostCard({ post }: PostCardProps) {
   const undoRepostMutation = useUndoRepost();
   const reactionMutation = useReactToPost();
   const bookmarkMutation = useTogglePostBookmark();
+  const hidePostMutation = useHidePost();
   const connectionsQuery = useConnections("accepted", showConnections);
 
   const isOwner = currentUserQuery.data?.id === post.author.userId;
@@ -621,6 +623,7 @@ export function PostCard({ post }: PostCardProps) {
                   {shareCopied ? <Check className="h-4 w-4 text-success-strong" /> : <Link2 className="h-4 w-4" />}
                   {shareCopied ? "Link copied" : "Copy post link"}
                 </button>
+                {!isOwner ? <button type="button" role="menuitem" onClick={() => { hidePostMutation.mutate(post.id); setShowShareOptions(false); }} disabled={hidePostMutation.isPending} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page disabled:opacity-50">{hidePostMutation.isPending ? "Hiding post…" : "Hide this post"}</button> : null}
                 <button type="button" role="menuitem" onClick={() => { setShowConnections((value) => !value); setShareError(null); setSharedWithName(null); }} aria-expanded={showConnections} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-page">Share with a connection</button>
                 {showConnections && (
                   <div className="max-h-48 space-y-1 overflow-y-auto border-y border-line py-2" aria-label="Accepted connections">
@@ -653,6 +656,7 @@ export function PostCard({ post }: PostCardProps) {
           </p>
         )}
         {bookmarkMutation.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Could not update your saved posts. Please try again.</p> : null}
+        {hidePostMutation.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Could not hide this post. Please try again.</p> : null}
 
         {repostError ? <p role="alert" className="mt-2 text-sm text-red-600">{repostError}</p> : null}
 

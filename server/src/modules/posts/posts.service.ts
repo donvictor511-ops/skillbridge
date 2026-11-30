@@ -262,6 +262,7 @@ export async function listPosts(
       { moderationStatus: "published" },
       visiblePostWhere(viewer?.id),
       ...(viewer ? [{ author: { is: { mutesReceived: { none: { muterId: viewer.id } } } } }] : []),
+      ...(viewer ? [{ hiddenBy: { none: { userId: viewer.id } } }] : []),
     ],
   };
   const feedVisibilityWhere: Prisma.PostWhereInput = {
@@ -269,6 +270,7 @@ export async function listPosts(
       visibilityWhere,
       ...(networkAuthorWhere ? [networkAuthorWhere] : []),
       ...(viewer ? [{ author: { is: { mutesReceived: { none: { muterId: viewer.id } } } } }] : []),
+      ...(viewer ? [{ hiddenBy: { none: { userId: viewer.id } } }] : []),
       { OR: [{ repostOfId: null }, { repostOf: { is: sourceVisibilityWhere } }] },
       ...(bookmarksOnly && viewer ? [{ bookmarks: { some: { userId: viewer.id } } }] : []),
     ],
@@ -381,6 +383,21 @@ export async function savePostBookmark(userId: string, postId: string) {
 export async function removePostBookmark(userId: string, postId: string) {
   await prisma.postBookmark.deleteMany({ where: { postId, userId } });
   return { isBookmarked: false };
+}
+
+export async function hidePost(userId: string, postId: string) {
+  await findAccessiblePost(postId, { id: userId });
+  await prisma.userHiddenPost.upsert({
+    where: { userId_postId: { userId, postId } },
+    create: { userId, postId },
+    update: {},
+  });
+  return { isHidden: true };
+}
+
+export async function unhidePost(userId: string, postId: string) {
+  await prisma.userHiddenPost.deleteMany({ where: { userId, postId } });
+  return { isHidden: false };
 }
 
 type ReactionType = "like" | "love" | "celebrate" | "support" | "insightful";

@@ -287,6 +287,7 @@ model User {
   blocksReceived          UserBlock[]               @relation("Blocked")
   mutesMade               UserMute[]                @relation("UserMutesMade")
   mutesReceived           UserMute[]                @relation("UserMutesReceived")
+  hiddenPosts             UserHiddenPost[]
   reportsMade             UserReport[]              @relation("Reporter")
   reportsReceived         UserReport[]              @relation("Reported")
   appealsFiled            AccountAppeal[]           @relation("AppealUser")
@@ -355,6 +356,18 @@ model UserMute {
   @@id([muterId, mutedId])
   @@index([mutedId])
   @@map("user_mutes")
+}
+
+model UserHiddenPost {
+  userId    String   @map("user_id") @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([postId])
+  @@map("user_hidden_posts")
 }
 
 model UserReport {
@@ -855,6 +868,7 @@ model Post {
   mentions PostMention[]
   reports  PostReport[]
   bookmarks PostBookmark[]
+  hiddenBy  UserHiddenPost[]
 
   @@unique([authorId, repostOfId])
   @@index([createdAt])

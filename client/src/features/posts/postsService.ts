@@ -32,6 +32,10 @@ export async function getPostLinkPreview(url: string, signal?: AbortSignal): Pro
   return response.data.data;
 }
 
+export async function setPostHidden(postId: string, hidden: boolean): Promise<void> {
+  await apiClient.request({ method: hidden ? "POST" : "DELETE", url: `/posts/${encodeURIComponent(postId)}/hide` });
+}
+
 export async function uploadPostMedia(file: File): Promise<UploadedPostMedia> {
   const formData = new FormData();
   formData.append("file", file);

@@ -28,6 +28,7 @@ import {
   reactToPost,
   toggleCommentLike,
   setPostBookmark,
+  setPostHidden,
 } from "./postsService";
 
 import type {
@@ -92,6 +93,14 @@ export function useTogglePostBookmark() {
         queryClient.invalidateQueries({ queryKey: [...postKeys.feed(), "bookmarks"] }),
       ]);
     },
+  });
+}
+
+export function useHidePost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => setPostHidden(postId, true),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.feed() }),
   });
 }
 

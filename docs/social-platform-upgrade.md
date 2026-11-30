@@ -37,6 +37,7 @@ The live Render service is on its Free plan and displays a warning that idle wak
 - Added author-controlled post comments: authors can turn off new comments and replies while leaving the discussion readable; the API enforces the setting.
 - Limited comment reply nesting to three levels in the interface and enforced the same depth limit in the API.
 - Added post link previews with server-side HTTPS, public-address, redirect, response-size, and timeout checks; previews show page metadata in the composer and feed.
+- Added persistent per-member post hiding. Hidden posts are filtered by the feed API and can be unhidden through the API.
 - Added the additive `20261130160000_add_post_comment_controls` migration with a default that keeps existing posts open to comments.
 - Added an authenticated `My connections` feed scope that includes the caller's own posts and posts by accepted connections.
 - Increased the shared Axios timeout from 10 to 70 seconds so the first request can survive the Render Free instance's observed cold start.

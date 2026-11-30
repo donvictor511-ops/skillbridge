@@ -42,6 +42,8 @@ import {
   deletePostDraft as deletePostDraftService,
   publishPostDraft as publishPostDraftService,
   setPostPinned as setPostPinnedService,
+  hidePost as hidePostService,
+  unhidePost as unhidePostService,
 } from "./posts.service";
 import type { AuthUser } from "../auth/auth.types";
 import { postLinkPreviewQuerySchema } from "./posts.schema";
@@ -117,6 +119,18 @@ export async function removePostBookmark(req: Request, res: Response): Promise<v
   const user = getAuthenticatedUser(req);
   const { postId } = postParamsSchema.parse(req.params);
   res.status(200).json({ data: await removePostBookmarkService(user.id, postId) });
+}
+
+export async function hidePost(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const { postId } = postParamsSchema.parse(req.params);
+  res.status(200).json({ data: await hidePostService(user.id, postId) });
+}
+
+export async function unhidePost(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const { postId } = postParamsSchema.parse(req.params);
+  res.status(200).json({ data: await unhidePostService(user.id, postId) });
 }
 
 export async function reactToPost(req: Request, res: Response): Promise<void> {
