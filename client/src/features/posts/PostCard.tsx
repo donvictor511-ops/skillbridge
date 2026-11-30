@@ -421,7 +421,7 @@ export function PostCard({ post }: PostCardProps) {
               )}
             </div>
           ) : (
-            <PostContent content={post.content} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" />
+            <PostContent content={post.content} mentions={post.mentions} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" />
           )}
 
           {!isEditing && (post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []).length > 0 ? (
