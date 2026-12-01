@@ -744,6 +744,53 @@ export async function unlikePost(
   });
 }
 
+export async function listPostReactions(viewerId: string, postId: string, page: number) {
+  await findAccessiblePost(postId, { id: viewerId });
+  const pageSize = 20;
+  const skip = (page - 1) * pageSize;
+  const visibleProfileWhere: Prisma.UserWhereInput = {
+    onboardedAt: { not: null },
+    blocksMade: { none: { blockedId: viewerId } },
+    blocksReceived: { none: { blockerId: viewerId } },
+    profile: {
+      is: {
+        OR: [
+          { visibility: { in: ["public", "members"] } },
+          { userId: viewerId },
+        ],
+      },
+    },
+  };
+  const rows = await prisma.postLike.findMany({
+    where: { postId, user: { is: visibleProfileWhere } },
+    orderBy: [{ createdAt: "desc" }, { userId: "asc" }],
+    skip,
+    take: pageSize + 1,
+    select: {
+      reactionType: true,
+      createdAt: true,
+      user: {
+        select: {
+          id: true,
+          profile: { select: { displayName: true, headline: true, avatarUrl: true } },
+        },
+      },
+    },
+  });
+  const hasMore = rows.length > pageSize;
+  return {
+    data: rows.slice(0, pageSize).flatMap((row) => row.user.profile ? [{
+      userId: row.user.id,
+      displayName: row.user.profile.displayName,
+      headline: row.user.profile.headline,
+      avatarUrl: row.user.profile.avatarUrl,
+      reactionType: row.reactionType,
+      createdAt: row.createdAt,
+    }] : []),
+    nextPage: hasMore ? page + 1 : null,
+  };
+}
+
 export async function sharePostWithConnection(
   actorId: string,
   postId: string,

@@ -122,6 +122,10 @@ export const postFeedQuerySchema = z.object({
   scope: z.enum(["all", "connections"]).default("all"),
 });
 
+export const postReactionListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100).default(1),
+});
+
 export type CreatePostInput = z.infer<typeof createPostSchema>;
 export type PostDraftPayload = z.infer<typeof postDraftPayloadSchema>;
 export type UpdatePostInput = z.infer<typeof updatePostSchema>;

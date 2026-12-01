@@ -9,6 +9,20 @@ export interface PostAuthor {
 export type PostReaction = "like" | "love" | "celebrate" | "support" | "insightful";
 export type PostVisibility = "public" | "connections" | "private";
 
+export interface PostReactionUser {
+  userId: string;
+  displayName: string;
+  headline: string | null;
+  avatarUrl: string | null;
+  reactionType: PostReaction;
+  createdAt: string;
+}
+
+export interface PostReactionPage {
+  data: PostReactionUser[];
+  nextPage: number | null;
+}
+
 export interface PostMention {
   userId: string;
   displayName: string;

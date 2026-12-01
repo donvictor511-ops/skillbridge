@@ -24,6 +24,7 @@ import {
 import { CommentSection } from "./CommentSection";
 import { PostContent } from "./PostContent";
 import { PostLinkPreview } from "./PostLinkPreview";
+import { PostReactionsDialog } from "./PostReactionsDialog";
 import { ContentReportButton } from "./ContentReportButton";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
 import { apiClient } from "../../services/apiClient";
@@ -142,8 +143,9 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
   const [editImagePreviews, setEditImagePreviews] = useState<string[]>([]);
   const [editMediaError, setEditMediaError] = useState<string | null>(null);
   const [isPinned, setIsPinned] = useState(post.isPinned);
-  const [showComments, setShowComments] = useState(Boolean(focusCommentId));
+  const [showComments, setShowComments] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [showReactions, setShowReactions] = useState(false);
   const reactionHoldTimer = useRef<number | null>(null);
   const reactionCloseTimer = useRef<number | null>(null);
   const reactionHoldTriggered = useRef(false);
@@ -154,9 +156,7 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
   const [shareError, setShareError] = useState<string | null>(null);
   const [showConnections, setShowConnections] = useState(false);
 
-  useEffect(() => {
-    if (focusCommentId) setShowComments(true);
-  }, [focusCommentId]);
+  const commentsAreOpen = showComments || Boolean(focusCommentId);
 
   useEffect(() => {
     function closePostPopovers(event: PointerEvent) {
@@ -571,10 +571,10 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500" aria-label={`${post.reactionsCount} reactions`}>
+          <button type="button" onClick={() => setShowReactions(true)} disabled={post.reactionsCount === 0} className="flex flex-wrap items-center gap-2 rounded text-left text-sm text-slate-500 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-default disabled:hover:text-slate-500" aria-label={`View people who reacted to this post; ${post.reactionsCount} total reactions`}>
             {reactionOptions.filter(({ key }) => post.reactionCounts[key] > 0).map(({ key, emoji, label }) => <span key={key} title={`${label}: ${post.reactionCounts[key]}`}>{emoji}</span>)}
             {post.reactionsCount === 0 ? <span>Be the first to react</span> : <span>{post.reactionsCount} {post.reactionsCount === 1 ? "reaction" : "reactions"}</span>}
-          </div>
+          </button>
 
           <span className="flex items-center gap-2 text-sm text-slate-500">
             <span>{post.commentsCount} {post.commentsCount === 1 ? "comment" : "comments"}</span>
@@ -605,13 +605,13 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
 
           <button
             type="button"
-            onClick={() => setShowComments((current) => !current)}
-            aria-expanded={showComments}
+            onClick={() => setShowComments(!commentsAreOpen)}
+            aria-expanded={commentsAreOpen}
             className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 sm:gap-2 sm:px-3 sm:text-sm"
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span className="sm:hidden">{showComments ? "Hide" : "Comment"}</span>
-            <span className="hidden sm:inline">{showComments ? "Hide comments" : "Comments"}</span>
+            <span className="sm:hidden">{commentsAreOpen ? "Hide" : "Comment"}</span>
+            <span className="hidden sm:inline">{commentsAreOpen ? "Hide comments" : "Comments"}</span>
           </button>
 
           <button
@@ -662,7 +662,7 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
           {(!isOwner || post.repostOf) ? <button type="button" onClick={() => void handleRepost()} disabled={repostMutation.isPending || undoRepostMutation.isPending} aria-pressed={post.isRepostedByViewer} className={`flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold transition sm:hidden ${post.isRepostedByViewer ? "text-emerald-700" : "text-slate-600 hover:bg-slate-100"}`}><Repeat2 className="h-4 w-4" aria-hidden="true" />{post.isRepostedByViewer ? "Reposted" : "Repost"}</button> : null}
         </div>
 
-        {showComments && <CommentSection postId={post.id} commentsEnabled={post.commentsEnabled} focusCommentId={focusCommentId} />}
+        {commentsAreOpen && <CommentSection postId={post.id} commentsEnabled={post.commentsEnabled} focusCommentId={focusCommentId} />}
 
         {(likeMutation.isError || unlikeMutation.isError || reactionMutation.isError) && (
           <p role="alert" className="mt-2 text-sm text-red-600">
@@ -702,6 +702,7 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
           </p>
         )}
       </article>
+      {showReactions ? <PostReactionsDialog postId={post.id} onClose={() => setShowReactions(false)} /> : null}
     </Card>
   );
 }

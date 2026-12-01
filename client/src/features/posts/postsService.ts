@@ -9,6 +9,7 @@ import type {
   PostComment,
   PostsFeedResponse,
   PostReaction,
+  PostReactionPage,
   SharePostResponse,
   UpdateCommentInput,
   UpdatePostInput,
@@ -29,6 +30,11 @@ export interface PostLinkPreviewData {
 
 export async function getPostLinkPreview(url: string, signal?: AbortSignal): Promise<PostLinkPreviewData> {
   const response = await apiClient.get<{ data: PostLinkPreviewData }>("/posts/link-preview", { params: { url }, signal });
+  return response.data.data;
+}
+
+export async function getPostReactions(postId: string, page = 1): Promise<PostReactionPage> {
+  const response = await apiClient.get<{ data: PostReactionPage }>(`/posts/${encodeURIComponent(postId)}/likes`, { params: { page } });
   return response.data.data;
 }
 

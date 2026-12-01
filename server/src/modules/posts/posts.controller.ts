@@ -7,6 +7,7 @@ import {
   createPostSchema,
   createRepostSchema,
   postFeedQuerySchema,
+  postReactionListQuerySchema,
   postParamsSchema,
   postDraftParamsSchema,
   postDraftPayloadSchema,
@@ -33,6 +34,7 @@ import {
   listProfilePosts as listProfilePostsService,
   listBookmarkedPosts as listBookmarkedPostsService,
   listHiddenPosts as listHiddenPostsService,
+  listPostReactions as listPostReactionsService,
   reactToPost as reactToPostService,
   toggleCommentLike as toggleCommentLikeService,
   savePostBookmark as savePostBookmarkService,
@@ -97,6 +99,13 @@ export async function getPosts(req: Request, res: Response): Promise<void> {
   const result = await listPostsService(req.user, query);
 
   res.status(200).json(result);
+}
+
+export async function getPostReactions(req: Request, res: Response): Promise<void> {
+  const user = getAuthenticatedUser(req);
+  const { postId } = postParamsSchema.parse(req.params);
+  const { page } = postReactionListQuerySchema.parse(req.query);
+  res.status(200).json({ data: await listPostReactionsService(user.id, postId, page) });
 }
 
 export async function getProfilePosts(req: Request, res: Response): Promise<void> {

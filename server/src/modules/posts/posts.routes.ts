@@ -9,6 +9,7 @@ import {
   deletePost,
   getComments,
   getPosts,
+  getPostReactions,
   likePost,
   unlikePost,
   sharePostWithConnection,
@@ -71,6 +72,7 @@ postsRouter.delete("/:postId", requireWriteAccess, deletePost);
 postsRouter.post("/:postId/reports", reportPost);
 
 // Like and unlike posts.
+postsRouter.get("/:postId/likes", getPostReactions);
 postsRouter.post("/:postId/likes", requireWriteAccess, likePost);
 postsRouter.delete("/:postId/likes", requireWriteAccess, unlikePost);
 postsRouter.patch("/:postId/reactions", requireWriteAccess, reactToPost);

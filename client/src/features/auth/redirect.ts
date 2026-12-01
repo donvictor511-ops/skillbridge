@@ -15,11 +15,13 @@ export function getSafeRedirectPath(state: unknown): string {
     const isInternalPath = from.startsWith("/") && !from.startsWith("//");
     const isAuthPage =
       from.startsWith(paths.login) || from.startsWith(paths.register);
-    const isNotificationSettings =
+    const isNotificationRoute =
+      from === paths.notifications ||
+      from.startsWith(`${paths.notifications}/`) ||
       from === paths.notificationSettings ||
       from.startsWith(`${paths.notificationSettings}/`);
 
-    if (isInternalPath && !isAuthPage && !isNotificationSettings) {
+    if (isInternalPath && !isAuthPage && !isNotificationRoute) {
       return from;
     }
   }
