@@ -83,6 +83,12 @@ Public and safe to repeat. Ends the session and clears the cookie. Returns 204.
 Requires a session. Returns 200 `{ "data": { "user": {...} } }`, or
 401 `UNAUTHENTICATED`.
 
+## Account sessions
+
+- `GET /auth/sessions` returns up to 50 unexpired sessions for the caller. Each entry includes its sign-in time, expiry, and whether it matches the current HttpOnly session cookie. Token hashes are never returned.
+- `DELETE /auth/sessions/:sessionId` revokes one of the caller's other sessions; the current session cannot be revoked through this endpoint.
+- `DELETE /auth/sessions/others` revokes all other unexpired sessions and keeps the current browser signed in.
+
 ## POST /onboarding
 
 Requires a session. Completes account setup in one transaction.
