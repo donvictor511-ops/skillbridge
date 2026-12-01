@@ -4,7 +4,11 @@ import { getPostLinkPreview } from "./postsService";
 function findPostLink(content: string): string | null {
   const match = content.match(/https:\/\/[^\s<>"']+/i)?.[0].replace(/[),.!?]+$/, "");
   if (!match) return null;
-  try { return new URL(match).toString(); } catch { return null; }
+  try {
+    const url = new URL(match);
+    if (url.origin === window.location.origin) return null;
+    return url.toString();
+  } catch { return null; }
 }
 
 export function PostLinkPreview({ content, composer = false }: { content: string; composer?: boolean }) {

@@ -100,7 +100,7 @@ export function ProfileView({ profile, owner }: ProfileViewProps): ReactElement 
       </section> : null}
 
       {(isOwner || profile.projects.length > 0) ? <div id="profile-work" className="scroll-mt-28">
-        <ProjectsSection projects={profile.projects} isOwner={isOwner} />
+        <ProjectsSection projects={profile.projects} isOwner={isOwner} profileUserId={profile.userId} canShare={!owner || owner.visibility !== "private"} />
       </div> : null}
 
       {(isOwner || profile.experiences.length > 0) ? <div id="profile-experience" className="scroll-mt-28">

@@ -19,6 +19,18 @@ import { VoiceDictationButton } from "../../components/ui/VoiceDictationButton";
 import { VoiceRecordingButton } from "../../components/ui/VoiceRecordingButton";
 import { sendTypingStatus, uploadVoiceMessage } from "./messagesService";
 import { MessageMediaViewer } from "./MessageMediaViewer";
+import { isSafeHttpsUrl } from "../../lib/url";
+
+function MessageText({ content }: { content: string }): ReactElement {
+  const parts = content.split(/(https:\/\/[^\s]+)/g);
+  return <>{parts.map((part, index) => {
+    const link = part.match(/^https:\/\/[^\s]+/u)?.[0];
+    const trimmedLink = link?.replace(/[.,!?;:)\]]+$/u, "");
+    if (!trimmedLink || !isSafeHttpsUrl(trimmedLink)) return <span key={`${index}-${part}`}>{part}</span>;
+    const trailingText = part.slice(trimmedLink.length);
+    return <span key={`${index}-${part}`}><a href={trimmedLink} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2 hover:opacity-80">{trimmedLink}</a>{trailingText}</span>;
+  })}</>;
+}
 
 function stamp(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -45,6 +57,9 @@ export function MessagesPage(): ReactElement {
   const [params, setParams] = useSearchParams();
   const requestedUser = params.get("userId");
   const shareProfile = params.get("shareProfile") === "1";
+  const shareWorkUserId = params.get("shareWorkUserId");
+  const shareWorkId = params.get("shareWorkId");
+  const shareWorkTitle = params.get("shareWorkTitle")?.slice(0, 100) ?? "";
   const selectedId = params.get("conversationId") ?? "";
   const [archived, setArchived] = useState(false);
   const [draft, setDraft] = useState("");
@@ -353,6 +368,13 @@ export function MessagesPage(): ReactElement {
 
   function open(item: ConversationSummary) {
     setMessageError(null);
+    if (shareWorkUserId && shareWorkId) {
+      const workUrl = new URL(profilePath(shareWorkUserId), window.location.origin);
+      workUrl.searchParams.set("workId", shareWorkId);
+      workUrl.hash = "profile-work";
+      const shareText = `Work sample${shareWorkTitle ? `: ${shareWorkTitle}` : ""}\n${workUrl.toString()}`;
+      setDraft((current) => current.trim() ? `${current.trim()}\n\n${shareText}` : shareText);
+    }
     setParams({ conversationId: item.id });
   }
 
@@ -402,6 +424,7 @@ export function MessagesPage(): ReactElement {
       <div className="h-full min-h-0 px-0 py-0 sm:px-6 sm:py-3">
         <div className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col">
           <h1 className={`${selectedId ? "hidden md:block" : ""} mb-3 shrink-0 px-4 pt-3 text-2xl font-bold text-navy sm:px-0 sm:pt-0`}>Messages</h1>
+          {shareWorkUserId && shareWorkId && !selectedId ? <p role="status" className="mb-2 shrink-0 rounded-xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm text-ink">Choose a conversation to add this work sample link to your draft. You can review it before sending.</p> : null}
           {actions.start.isError ? <div className="mb-2 shrink-0"><ErrorMessage message="Could not open this conversation. The profile may not be available for messaging." /></div> : null}
           <Card padding="none" className="grid min-h-0 flex-1 overflow-hidden rounded-none border-x-0 sm:rounded-2xl sm:border-x md:grid-cols-[20rem_minmax(0,1fr)]">
           <aside className={`${selectedId ? "hidden md:flex" : "flex"} min-h-0 flex-col border-b border-line md:border-b-0 md:border-r`}>
@@ -479,7 +502,7 @@ export function MessagesPage(): ReactElement {
                     {messageSearch.isError ? <p role="alert" className="p-3 text-sm text-danger-strong">Could not search this conversation. Please try again.</p> : null}
                     {messageSearch.isSuccess && messageSearch.data.length === 0 ? <p className="p-3 text-sm text-muted">No matching messages found.</p> : null}
                     {messageSearch.data?.map((message) => <button key={message.id} type="button" onClick={() => void jumpToSearchResult(message.id)} disabled={Boolean(loadingSearchMessageId)} className="flex w-full items-start gap-3 border-b border-line px-3 py-2.5 text-left last:border-b-0 hover:bg-page disabled:opacity-60">
-                      <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold text-navy">{message.sender.displayName}</span><time dateTime={message.createdAt} className="shrink-0 text-[11px] text-muted">{stamp(message.createdAt)}</time></span><span className="mt-1 line-clamp-2 block whitespace-pre-wrap break-words text-sm text-ink">{message.content || (message.mediaType === "audio" ? "Voice message" : message.mediaType === "video" ? "Video" : message.mediaType === "image" ? "Photo" : "Message")}</span></span>
+                      <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold text-navy">{message.sender.displayName}</span><time dateTime={message.createdAt} className="shrink-0 text-[11px] text-muted">{stamp(message.createdAt)}</time></span><span className="mt-1 line-clamp-2 block whitespace-pre-wrap break-words text-sm text-ink">{message.content ? <MessageText content={message.content} /> : message.mediaType === "audio" ? "Voice message" : message.mediaType === "video" ? "Video" : message.mediaType === "image" ? "Photo" : "Message"}</span></span>
                       {loadingSearchMessageId === message.id ? <LoaderCircle className="mt-1 h-4 w-4 shrink-0 animate-spin text-brand" /> : null}
                     </button>)}
                     {messageSearch.isSuccess && messageSearch.data.length === 20 ? <p className="p-2 text-center text-xs text-muted">Showing the 20 most recent matches.</p> : null}
@@ -509,7 +532,7 @@ export function MessagesPage(): ReactElement {
                         <div className="relative max-w-[85%]">
                           <div className={`rounded-card px-4 py-2 ${isMine ? "bg-brand text-white" : "bg-page text-ink"}`}>
                             {editingId === message.id ? <div className="min-w-52"><textarea aria-label="Edit message" value={editDraft} onChange={(event) => setEditDraft(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-lg border border-line bg-surface p-2 text-sm text-ink" /><div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => setEditingId(null)} className="text-xs underline">Cancel</button><button type="button" onClick={() => void saveEdit(message.id)} disabled={actions.update.isPending} className="text-xs font-semibold underline">Save</button></div></div> : null}
-                            {editingId !== message.id && message.content ? <p className={`whitespace-pre-wrap break-words ${message.isDeleted ? "italic opacity-75" : ""}`}>{message.content}</p> : null}
+                            {editingId !== message.id && message.content ? <p className={`whitespace-pre-wrap break-words ${message.isDeleted ? "italic opacity-75" : ""}`}><MessageText content={message.content} /></p> : null}
                             {message.replyTo ? <button type="button" onClick={() => document.getElementById(`message-${message.replyTo?.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="mb-2 block w-full rounded-lg border-l-2 border-current/50 bg-black/5 px-2 py-1 text-left text-xs"><span className="block font-semibold">Replying to {message.replyTo.senderName}</span><span className="block truncate opacity-80">{message.replyTo.content || (message.replyTo.mediaType === "video" ? "Sent a video" : message.replyTo.mediaType === "image" ? "Sent a photo" : "Message")}</span></button> : null}
                             {message.mediaUrl && (message.mediaType === "image" || message.mediaType === "video") ? <><p className="mt-2 text-[11px] font-semibold opacity-80">{message.mediaType === "image" ? "Sent a photo" : "Sent a video"}</p><div className="relative mt-1">{message.mediaType === "image" ? <button type="button" onClick={() => setExpandedMedia({ url: message.mediaUrl!, type: "image" })} aria-label="Expand photo" className="block cursor-zoom-in"><img src={message.mediaUrl} alt="Photo attachment; select to expand" className="max-h-80 max-w-full rounded-lg object-contain" /></button> : <><video src={message.mediaUrl} controls playsInline className="max-h-80 max-w-full rounded-lg" /><button type="button" onClick={() => setExpandedMedia({ url: message.mediaUrl!, type: "video" })} aria-label="Expand video" title="Expand video" className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg bg-black/60 text-white hover:bg-black/80"><Maximize2 className="h-4 w-4" /></button></>}</div></> : null}
                             {message.mediaUrl && message.mediaType === "audio" ? <><p className="mt-2 flex items-center gap-1.5 text-xs font-semibold opacity-80"><span aria-hidden="true">🎙</span>Sent a voice message</p><audio controls preload="metadata" src={message.mediaUrl} className="mt-1 block w-full max-w-full" aria-label="Voice message" onPlay={(event) => { setPlayingVoiceId(message.id); event.currentTarget.closest("[id^='message-']")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} onEnded={() => setPlayingVoiceId((id) => id === message.id ? null : id)} onPause={() => setPlayingVoiceId((id) => id === message.id ? null : id)} /></> : null}

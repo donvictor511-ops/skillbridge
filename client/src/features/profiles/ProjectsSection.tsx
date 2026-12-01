@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactElement } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { Copy, MessageCircle, Share2 } from "lucide-react";
 import { FolderOpen, X } from "lucide-react";
+import { paths, profilePath } from "../../app/paths";
 import { Badge, Card, ExternalLink } from "../../components/ui";
 import { isSafeHttpsUrl } from "../../lib/url";
 import type { ProfileProject, WorkSampleType } from "../../types/profile";
+import { useCurrentUser } from "../auth/authQueries";
 import { EmptySectionNote, ProfileSection } from "./ProfileSection";
 
 interface ProjectImageProps {
@@ -39,6 +43,8 @@ function ProjectImage({ src, title }: ProjectImageProps): ReactElement {
 interface ProjectsSectionProps {
   projects: ProfileProject[];
   isOwner: boolean;
+  profileUserId: string;
+  canShare: boolean;
 }
 
 const workTypeLabels: Record<WorkSampleType, string> = {
@@ -64,17 +70,68 @@ function formatWorkDate(value: string | null): string | null {
 export function ProjectsSection({
   projects,
   isOwner,
+  profileUserId,
+  canShare,
 }: ProjectsSectionProps): ReactElement | null {
-  const [selectedProject, setSelectedProject] = useState<ProfileProject | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [shareNotice, setShareNotice] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const currentUser = useCurrentUser();
+  const workId = searchParams.get("workId");
+  const selectedProject = projects.find(({ id }) => id === (workId ?? selectedProjectId)) ?? null;
+
+  const closeWork = useCallback((): void => {
+    setSelectedProjectId(null);
+    setShareNotice("");
+    if (searchParams.has("workId")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("workId");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!selectedProject) return;
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setSelectedProject(null);
+      if (event.key === "Escape") closeWork();
     }
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [selectedProject]);
+  }, [selectedProject, closeWork]);
+
+  function workLink(project: ProfileProject): string {
+    const url = new URL(profilePath(profileUserId), window.location.origin);
+    url.searchParams.set("workId", project.id);
+    url.hash = "profile-work";
+    return url.toString();
+  }
+
+  function openWork(project: ProfileProject): void {
+    setSelectedProjectId(project.id);
+    const next = new URLSearchParams(searchParams);
+    next.set("workId", project.id);
+    setSearchParams(next, { replace: true });
+  }
+
+  async function copyWorkLink(project: ProfileProject): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(workLink(project));
+      setShareNotice("Work link copied.");
+    } catch {
+      setShareNotice("Could not copy the link. You can copy it from the address bar.");
+    }
+  }
+
+  function shareWorkInFeed(project: ProfileProject): void {
+    const params = new URLSearchParams({ shareWorkUserId: profileUserId, shareWorkId: project.id, shareWorkTitle: project.title });
+    navigate(`${paths.posts}?${params.toString()}`);
+  }
+
+  function shareWorkInMessage(project: ProfileProject): void {
+    const params = new URLSearchParams({ shareWorkUserId: profileUserId, shareWorkId: project.id, shareWorkTitle: project.title });
+    navigate(`${paths.messages}?${params.toString()}`);
+  }
 
   if (projects.length === 0 && !isOwner) {
     return null;
@@ -129,7 +186,7 @@ export function ProjectsSection({
                       </ExternalLink>
                     </div>
                   ) : null}
-                  <button type="button" onClick={() => setSelectedProject(project)} className="mt-4 min-h-10 self-start rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                  <button type="button" onClick={() => openWork(project)} className="mt-4 min-h-10 self-start rounded-lg px-3 text-sm font-semibold text-brand hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                     View details
                   </button>
                 </div>
@@ -139,11 +196,11 @@ export function ProjectsSection({
         </ul>
       )}
     </ProfileSection>
-    {selectedProject ? <div role="dialog" aria-modal="true" aria-labelledby="work-detail-title" onClick={() => setSelectedProject(null)} className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/55 p-4" >
+    {selectedProject ? <div role="dialog" aria-modal="true" aria-labelledby="work-detail-title" onClick={closeWork} className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/55 p-4" >
       <article onClick={(event) => event.stopPropagation()} className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
         <div className="relative">
           <ProjectImage src={selectedProject.imageUrl} title={selectedProject.title} />
-          <button type="button" onClick={() => setSelectedProject(null)} aria-label="Close work details" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-surface/90 text-ink shadow hover:bg-surface"><X className="h-5 w-5" aria-hidden="true" /></button>
+          <button type="button" onClick={closeWork} aria-label="Close work details" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-surface/90 text-ink shadow hover:bg-surface"><X className="h-5 w-5" aria-hidden="true" /></button>
         </div>
         <div className="space-y-4 p-5 sm:p-7">
           <div><p className="text-xs font-semibold uppercase tracking-wide text-brand">{workTypeLabels[selectedProject.workType]} · Self-submitted</p><h2 id="work-detail-title" className="mt-1 break-words text-2xl font-bold text-navy">{selectedProject.title}</h2>{selectedProject.professionalField || selectedProject.role || formatWorkDate(selectedProject.completedAt) ? <p className="mt-2 text-sm text-muted">{[selectedProject.professionalField, selectedProject.role, formatWorkDate(selectedProject.completedAt)].filter(Boolean).join(" · ")}</p> : null}</div>
@@ -152,6 +209,9 @@ export function ProjectsSection({
           {selectedProject.skills.length ? <div><h3 className="text-sm font-semibold text-navy">Skills used</h3><ul className="mt-2 flex flex-wrap gap-2">{selectedProject.skills.map((skill) => <li key={skill.id}><Badge tone="brand">{skill.name}</Badge></li>)}</ul></div> : null}
           {selectedProject.projectUrl ? <ExternalLink href={selectedProject.projectUrl}>Open work link</ExternalLink> : null}
           {selectedProject.repositoryUrl ? <ExternalLink href={selectedProject.repositoryUrl}>Open repository or source</ExternalLink> : null}
+          {canShare && selectedProject.visibility !== "private" ? <div className="flex flex-wrap gap-2 border-t border-line pt-3"><button type="button" onClick={() => void copyWorkLink(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><Copy className="h-4 w-4" aria-hidden="true" />Copy link</button>{currentUser.data?.onboardedAt ? <><button type="button" onClick={() => shareWorkInFeed(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><Share2 className="h-4 w-4" aria-hidden="true" />Share to feed</button><button type="button" onClick={() => shareWorkInMessage(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><MessageCircle className="h-4 w-4" aria-hidden="true" />Share in a message</button></> : null}</div> : null}
+          {shareNotice ? <p role="status" className="text-sm text-success">{shareNotice}</p> : null}
+          {selectedProject.visibility === "private" || !canShare ? <p className="text-sm text-muted">This work is private and cannot be shared with other people.</p> : null}
           <p className="border-t border-line pt-3 text-xs leading-5 text-muted">This sample was added by the profile owner. A link or image does not independently verify ownership or contribution.</p>
         </div>
       </article>

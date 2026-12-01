@@ -43,7 +43,7 @@ export function ProtectedRoute(): ReactElement {
 
   if (!user) {
     return (
-      <Navigate to={paths.login} replace state={{ from: location.pathname }} />
+      <Navigate to={paths.login} replace state={{ from: `${location.pathname}${location.search}${location.hash}` }} />
     );
   }
 

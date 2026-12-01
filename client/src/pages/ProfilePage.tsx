@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Navigate, useParams } from "react-router";
+import { Navigate, useLocation, useParams } from "react-router";
 import { paths } from "../app/paths";
 import { useCurrentUser } from "../features/auth/authQueries";
 import { useProfile } from "../features/profiles/profileQueries";
@@ -14,6 +14,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle";
 // Works for logged-out visitors too (the API decides what they may see).
 export default function ProfilePage(): ReactElement {
   const { userId = "" } = useParams();
+  const location = useLocation();
   const { data: currentUser } = useCurrentUser();
   const profileQuery = useProfile(userId, 5000);
 
@@ -25,7 +26,7 @@ export default function ProfilePage(): ReactElement {
 
   // Looking at your own id? Show the owner view, with its visibility note.
   if (currentUser && currentUser.id === userId) {
-    return <Navigate to={paths.myProfile} replace />;
+    return <Navigate to={`${paths.myProfile}${location.search}${location.hash}`} replace />;
   }
 
   return (

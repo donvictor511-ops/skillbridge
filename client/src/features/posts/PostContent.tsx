@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { paths, profilePath } from "../../app/paths";
 import type { PostMention } from "./posts.types";
+import { isSafeHttpsUrl } from "../../lib/url";
 
 interface PostContentProps {
   content: string;
@@ -12,9 +13,10 @@ interface PostContentProps {
 interface ContentToken {
   start: number;
   end: number;
-  type: "hashtag" | "mention";
+  type: "hashtag" | "mention" | "url";
   value: string;
   userId?: string;
+  href?: string;
 }
 
 function escapeRegExp(value: string): string {
@@ -41,6 +43,13 @@ export function PostContent({ content, mentions = [], className }: PostContentPr
     }
   }
 
+  for (const match of content.matchAll(/https:\/\/[^\s<>"']+/giu)) {
+    if (match.index === undefined) continue;
+    const href = match[0].replace(/[),.!?;:)\]]+$/u, "");
+    if (!isSafeHttpsUrl(href)) continue;
+    tokens.push({ start: match.index, end: match.index + href.length, type: "url", value: href, href });
+  }
+
   tokens.sort((left, right) => left.start - right.start || right.end - left.end);
   const visibleTokens: ContentToken[] = [];
   let tokenEnd = 0;
@@ -56,6 +65,8 @@ export function PostContent({ content, mentions = [], className }: PostContentPr
     if (token.start > cursor) parts.push(<span key={`text-${cursor}`}>{content.slice(cursor, token.start)}</span>);
     if (token.type === "mention" && token.userId) {
       parts.push(<Link key={`mention-${token.start}-${token.userId}`} to={profilePath(token.userId)} aria-label={`View ${token.value.slice(1)}'s profile`} className="font-medium text-brand hover:underline">{token.value}</Link>);
+    } else if (token.type === "url" && token.href) {
+      parts.push(<a key={`url-${token.start}`} href={token.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="break-all font-medium text-brand underline underline-offset-2 hover:text-brand-hover">{token.value}<span className="sr-only"> (opens in a new tab)</span></a>);
     } else {
       parts.push(<Link key={`hashtag-${token.start}`} to={`${paths.search}?q=${encodeURIComponent(token.value)}`} className="font-medium text-brand hover:underline">{token.value}</Link>);
     }

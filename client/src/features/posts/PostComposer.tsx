@@ -23,8 +23,8 @@ const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
 
 type MediaType = "image" | "video";
 
-export function PostComposer() {
-  const [content, setContent] = useState("");
+export function PostComposer({ initialContent = "" }: { initialContent?: string }) {
+  const [content, setContent] = useState(() => initialContent);
   const [visibility, setVisibility] = useState<PostVisibility>("public");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
