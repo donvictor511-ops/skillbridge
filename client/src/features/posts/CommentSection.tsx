@@ -459,7 +459,7 @@ export function CommentSection({ postId, commentsEnabled, focusCommentId }: Comm
       aria-label="Post comments"
       className="mt-4 space-y-4 border-t border-slate-100 pt-4"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="sticky top-[3.75rem] z-20 flex items-center justify-between gap-3 bg-surface/95 py-2 backdrop-blur">
         <h3 className="text-sm font-semibold text-slate-800">Comments</h3>
         {commentsEnabled && currentUserQuery.data?.onboardedAt && !replyTarget ? <button type="button" onClick={() => setIsComposerOpen((open) => !open)} aria-expanded={isComposerOpen} aria-controls={`comment-composer-${postId}`} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
           {isComposerOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Pencil className="h-4 w-4" aria-hidden="true" />}
