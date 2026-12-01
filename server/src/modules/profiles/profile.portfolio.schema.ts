@@ -8,7 +8,12 @@ import {
   MAX_PROJECT_DESCRIPTION,
   MAX_PROJECT_SKILLS,
   MAX_PROJECT_TITLE,
+  MAX_WORK_FIELD,
+  MAX_WORK_OUTCOME,
+  MAX_WORK_ROLE,
   MAX_URL_LENGTH,
+  VISIBILITIES,
+  WORK_SAMPLE_TYPES,
 } from "./profile.options";
 import {
   optionalLine,
@@ -42,13 +47,21 @@ function requiredParagraph(maxLength: number, label: string) {
     );
 }
 
-// A portfolio project. Used for both "add" (POST) and "replace" (PUT).
+// A category-aware work sample. Used for both "add" (POST) and "replace" (PUT).
 // Unknown fields (like id or profileId) are dropped.
 export const projectSchema = z.object({
-  title: requiredText(MAX_PROJECT_TITLE, "Project title"),
+  title: requiredText(MAX_PROJECT_TITLE, "Work title"),
   description: requiredParagraph(MAX_PROJECT_DESCRIPTION, "Description"),
-  projectUrl: optionalHttpsUrl("Project link"),
+  workType: z.enum(WORK_SAMPLE_TYPES).default("project"),
+  professionalField: optionalLine(MAX_WORK_FIELD, "Professional field"),
+  role: optionalLine(MAX_WORK_ROLE, "Your role"),
+  completedAt: z.iso.date().nullish().transform((value) => value ? new Date(`${value}T00:00:00.000Z`) : null),
+  outcome: optionalParagraph(MAX_WORK_OUTCOME, "Outcome"),
+  projectUrl: optionalHttpsUrl("Work link"),
+  repositoryUrl: optionalHttpsUrl("Repository link"),
   imageUrl: optionalHttpsUrl("Image link"),
+  visibility: z.enum(VISIBILITIES).default("members"),
+  isFeatured: z.boolean().default(false),
   // Skill ids (from your own profile), not names.
   skillIds: z
     .array(z.uuid("Choose skills from your own skills list."))

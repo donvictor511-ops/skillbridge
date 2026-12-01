@@ -10,6 +10,8 @@ export const discoverQuerySchema = z.object({
 
   accountType: z.enum(CAPABILITIES).optional(),
   networkStatus: z.enum(["not_connected", "connected", "pending"]).optional(),
+  workSamplesAvailable: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+  sortBy: z.enum(["recommended", "recent"]).default("recommended"),
 
   page: z.coerce.number().int().min(1).default(1),
 

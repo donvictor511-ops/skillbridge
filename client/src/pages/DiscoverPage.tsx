@@ -10,6 +10,7 @@ import {
   Sparkles,
   UserRoundSearch,
   Hash,
+  FolderOpen,
 } from "lucide-react";
 
 import { Avatar, Badge, Button, Card, Input, Select, Skeleton } from "../components/ui";
@@ -31,6 +32,8 @@ interface DiscoverDraft {
   location: string;
   accountType: string;
   networkStatus: string;
+  workSamplesAvailable: boolean;
+  sortBy: "recommended" | "recent";
 }
 
 function draftFromParams(params: URLSearchParams): DiscoverDraft {
@@ -40,6 +43,8 @@ function draftFromParams(params: URLSearchParams): DiscoverDraft {
     location: params.get("location") ?? "",
     accountType: params.get("accountType") ?? "",
     networkStatus: params.get("networkStatus") ?? "",
+    workSamplesAvailable: params.get("workSamplesAvailable") === "true",
+    sortBy: params.get("sortBy") === "recent" ? "recent" : "recommended",
   };
 }
 
@@ -52,7 +57,7 @@ export default function DiscoverPage(): ReactElement {
   const [draftState, setDraftState] = useState(() => ({ key: paramsKey, value: draftFromParams(searchParams) }));
   const draft = draftState.key === paramsKey ? draftState.value : draftFromParams(searchParams);
 
-  function updateDraft(field: keyof DiscoverDraft, value: string): void {
+  function updateDraft<Field extends keyof DiscoverDraft>(field: Field, value: DiscoverDraft[Field]): void {
     setDraftState({ key: paramsKey, value: { ...draft, [field]: value } });
   }
 
@@ -63,6 +68,8 @@ export default function DiscoverPage(): ReactElement {
     accountType:
       (searchParams.get("accountType") as Capability | null) ?? undefined,
     networkStatus: (searchParams.get("networkStatus") as DiscoverFilters["networkStatus"] | null) ?? undefined,
+    workSamplesAvailable: searchParams.get("workSamplesAvailable") === "true" || undefined,
+    sortBy: searchParams.get("sortBy") === "recent" ? "recent" : "recommended",
     page: Math.max(1, Number(searchParams.get("page")) || 1),
     limit: 12,
   };
@@ -92,6 +99,8 @@ export default function DiscoverPage(): ReactElement {
     if (draft.location.trim()) nextParams.set("location", draft.location.trim());
     if (draft.accountType) nextParams.set("accountType", draft.accountType);
     if (draft.networkStatus) nextParams.set("networkStatus", draft.networkStatus);
+    if (draft.workSamplesAvailable) nextParams.set("workSamplesAvailable", "true");
+    nextParams.set("sortBy", draft.sortBy);
 
     nextParams.set("page", "1");
     nextParams.set("limit", "12");
@@ -165,7 +174,14 @@ export default function DiscoverPage(): ReactElement {
                 <option value="connected">My connections</option>
                 <option value="pending">Pending requests</option>
               </Select>
+
+              <Select label="Sort people by" value={draft.sortBy} onChange={(event) => updateDraft("sortBy", event.target.value as DiscoverDraft["sortBy"])}>
+                <option value="recommended">More complete profiles first</option>
+                <option value="recent">Recently active</option>
+              </Select>
             </div>
+
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink"><input type="checkbox" checked={draft.workSamplesAvailable} onChange={(event) => updateDraft("workSamplesAvailable", event.target.checked)} className="h-4 w-4 accent-[var(--color-brand)]" />Only show people with visible work samples</label>
 
             <div className="flex flex-wrap gap-3 border-t border-line pt-4">
               <Button type="submit" className="gap-2" loading={discoverQuery.isFetching && !discoverQuery.isFetchingNextPage} disabled={discoverQuery.isFetching}>
@@ -337,6 +353,8 @@ export default function DiscoverPage(): ReactElement {
                       </Badge>
                     ))}
                   </div>
+
+                  {person.workSampleCount ? <div className="mt-4 rounded-xl bg-brand/5 p-3"><p className="flex items-center gap-2 text-xs font-semibold text-brand"><FolderOpen className="h-4 w-4" aria-hidden="true" />{person.workSampleCount} visible work {person.workSampleCount === 1 ? "sample" : "samples"}</p>{person.featuredWork ? <p className="mt-1 line-clamp-1 text-sm font-medium text-ink">Featured: {person.featuredWork.title}</p> : null}</div> : <p className="mt-4 text-xs text-muted">Work samples not added yet</p>}
 
                   {person.skills.length > 0 && (
                     <div className="mt-4 border-t border-line pt-3">

@@ -62,15 +62,28 @@ export async function addProject(
   await assertSkillsAreOwn(userId, input.skillIds);
 
   // One database call creates the project AND its skill links together.
-  await prisma.portfolioProject.create({
-    data: {
-      profileId,
-      title: input.title,
-      description: input.description,
-      projectUrl: input.projectUrl,
-      imageUrl: input.imageUrl,
-      skills: { create: input.skillIds.map((skillId) => ({ skillId })) },
-    },
+  await prisma.$transaction(async (tx) => {
+    if (input.isFeatured) {
+      await tx.portfolioProject.updateMany({ where: { profileId }, data: { isFeatured: false } });
+    }
+    await tx.portfolioProject.create({
+      data: {
+        profileId,
+        title: input.title,
+        description: input.description,
+        workType: input.workType,
+        professionalField: input.professionalField,
+        role: input.role,
+        completedAt: input.completedAt,
+        outcome: input.outcome,
+        projectUrl: input.projectUrl,
+        repositoryUrl: input.repositoryUrl,
+        imageUrl: input.imageUrl,
+        visibility: input.visibility,
+        isFeatured: input.isFeatured,
+        skills: { create: input.skillIds.map((skillId) => ({ skillId })) },
+      },
+    });
   });
 
   return getOwnerProfile(userId);
@@ -95,6 +108,10 @@ export async function replaceProject(
       throw projectNotFound();
     }
 
+    if (input.isFeatured) {
+      await tx.portfolioProject.updateMany({ where: { profileId, id: { not: projectId } }, data: { isFeatured: false } });
+    }
+
     // SECOND: Validate skills only after ownership is confirmed.
     await assertSkillsAreOwn(userId, input.skillIds);
 
@@ -104,8 +121,16 @@ export async function replaceProject(
       data: {
         title: input.title,
         description: input.description,
+        workType: input.workType,
+        professionalField: input.professionalField,
+        role: input.role,
+        completedAt: input.completedAt,
+        outcome: input.outcome,
         projectUrl: input.projectUrl,
+        repositoryUrl: input.repositoryUrl,
         imageUrl: input.imageUrl,
+        visibility: input.visibility,
+        isFeatured: input.isFeatured,
       },
     });
 

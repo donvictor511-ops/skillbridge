@@ -1,10 +1,19 @@
 // What we send when saving projects and company details. They match the API.
+import type { ProfileVisibility, WorkSampleType } from "./profile";
 
 export interface ProjectInput {
   title: string;
   description: string;
+  workType: WorkSampleType;
+  professionalField: string | null;
+  role: string | null;
+  completedAt: string | null;
+  outcome: string | null;
   projectUrl: string | null;
+  repositoryUrl: string | null;
   imageUrl: string | null;
+  visibility: ProfileVisibility;
+  isFeatured: boolean;
   // Ids of skills that are on YOUR profile.
   skillIds: string[];
 }

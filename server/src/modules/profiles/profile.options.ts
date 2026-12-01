@@ -26,6 +26,11 @@ export const MAX_PROJECTS = 20;
 export const MAX_PROJECT_SKILLS = 10;
 export const MAX_PROJECT_TITLE = 100;
 export const MAX_PROJECT_DESCRIPTION = 2000;
+export const WORK_SAMPLE_TYPES = ["project", "design", "writing", "marketing_campaign", "product", "service", "video_media", "case_study", "achievement", "other"] as const;
+export type WorkSampleType = (typeof WORK_SAMPLE_TYPES)[number];
+export const MAX_WORK_FIELD = 100;
+export const MAX_WORK_ROLE = 120;
+export const MAX_WORK_OUTCOME = 1000;
 
 // Company details (client or business accounts)
 export const MAX_COMPANY_NAME = 120;

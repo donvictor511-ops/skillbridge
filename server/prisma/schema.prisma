@@ -24,6 +24,21 @@ enum ProfileVisibility {
   @@map("profile_visibility")
 }
 
+enum WorkSampleType {
+  project
+  design
+  writing
+  marketing_campaign
+  product
+  service
+  video_media
+  case_study
+  achievement
+  other
+
+  @@map("work_sample_type")
+}
+
 enum PostVisibility {
   public
   connections
@@ -705,14 +720,25 @@ model PortfolioProject {
   profileId   String                  @map("profile_id") @db.Uuid
   title       String                  @db.VarChar(100)
   description String                  @db.VarChar(2000)
+  workType    WorkSampleType          @default(project) @map("work_type")
+  professionalField String?           @map("professional_field") @db.VarChar(100)
+  role        String?                 @db.VarChar(120)
+  completedAt DateTime?               @map("completed_at") @db.Date
+  outcome     String?                 @db.VarChar(1000)
   projectUrl  String?                 @map("project_url") @db.VarChar(2048)
+  repositoryUrl String?               @map("repository_url") @db.VarChar(2048)
   imageUrl    String?                 @map("image_url") @db.VarChar(2048)
+  visibility  ProfileVisibility       @default(members)
+  isFeatured  Boolean                 @default(false) @map("is_featured")
   createdAt   DateTime                @default(now()) @map("created_at")
   updatedAt   DateTime                @updatedAt @map("updated_at")
   profile     Profile                 @relation(fields: [profileId], references: [id], onDelete: Cascade)
   skills      PortfolioProjectSkill[]
 
   @@index([profileId])
+  @@index([profileId, isFeatured, createdAt])
+  @@index([profileId, visibility, isFeatured, createdAt])
+  @@index([workType, visibility])
   @@map("portfolio_projects")
 }
 

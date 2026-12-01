@@ -41,7 +41,7 @@ function isRecordNotFoundError(error: unknown): boolean {
 
 // Your own profile, with private fields.
 export async function getOwnerProfile(userId: string): Promise<OwnerProfile> {
-  const row = await findProfileRow(userId);
+  const row = await findProfileRow(userId, "owner");
 
   if (!row) {
     throw profileNotFound();
@@ -58,7 +58,7 @@ export async function getProfileForViewer(
   targetUserId: string,
   viewer: AuthUser | undefined,
 ): Promise<PublicProfile> {
-  const row = await findProfileRow(targetUserId);
+  const row = await findProfileRow(targetUserId, viewer ? "member" : "guest");
 
   if (!row) {
     throw profileNotFound();

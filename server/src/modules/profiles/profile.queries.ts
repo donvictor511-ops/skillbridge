@@ -10,7 +10,7 @@ import type {
 // ONE query that loads everything a profile page needs. The explicit "select"
 // lists every column we are willing to read. Note what is NOT here: the
 // user's email, password hash, and sessions.
-async function findProfileRow(userId: string) {
+async function findProfileRow(userId: string, workAudience: "owner" | "member" | "guest" = "member") {
   return prisma.profile.findUnique({
     where: { userId },
     select: {
@@ -70,13 +70,22 @@ async function findProfileRow(userId: string) {
         },
       },
       projects: {
-        orderBy: { createdAt: "desc" },
+        where: workAudience === "owner" ? {} : workAudience === "guest" ? { visibility: "public" } : { visibility: { in: ["public", "members"] } },
+        orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
         select: {
           id: true,
           title: true,
           description: true,
+          workType: true,
+          professionalField: true,
+          role: true,
+          completedAt: true,
+          outcome: true,
           projectUrl: true,
+          repositoryUrl: true,
           imageUrl: true,
+          visibility: true,
+          isFeatured: true,
           skills: { select: { skill: { select: { id: true, name: true } } } },
         },
       },
@@ -118,8 +127,16 @@ export function toPublicProfile(
     id: project.id,
     title: project.title,
     description: project.description,
+    workType: project.workType,
+    professionalField: project.professionalField,
+    role: project.role,
+    completedAt: project.completedAt ? toDateOnly(project.completedAt) : null,
+    outcome: project.outcome,
     projectUrl: project.projectUrl,
+    repositoryUrl: project.repositoryUrl,
     imageUrl: project.imageUrl,
+    visibility: project.visibility,
+    isFeatured: project.isFeatured,
     skills: project.skills.map((link) => link.skill).sort(byName),
   }));
 

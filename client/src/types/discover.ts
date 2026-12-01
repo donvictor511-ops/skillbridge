@@ -13,6 +13,8 @@ export interface DiscoverProfile {
   avatarUrl: string | null;
   accountTypes: Capability[];
   skills: DiscoverSkill[];
+  workSampleCount?: number;
+  featuredWork?: { title: string; imageUrl: string | null; workType: string } | null;
   mutualConnectionCount?: number;
   sharedSkills?: string[];
   reasons?: string[];
@@ -43,6 +45,8 @@ export interface DiscoverFilters {
   location?: string;
   accountType?: Capability;
   networkStatus?: "not_connected" | "connected" | "pending";
+  workSamplesAvailable?: boolean;
+  sortBy?: "recommended" | "recent";
   page?: number;
   limit?: number;
 }

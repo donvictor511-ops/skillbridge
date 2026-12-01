@@ -16,7 +16,7 @@ export default function MyProfilePage(): ReactElement {
   useDocumentTitle("Your profile | SkillBridge");
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       {profileQuery.isPending ? <ProfileSkeleton /> : null}
 
       {profileQuery.isError ? (

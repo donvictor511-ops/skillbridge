@@ -1,6 +1,7 @@
 import type { Capability } from "./onboarding";
 
 export type ProfileVisibility = "public" | "members" | "private";
+export type WorkSampleType = "project" | "design" | "writing" | "marketing_campaign" | "product" | "service" | "video_media" | "case_study" | "achievement" | "other";
 
 export interface ProfileSkill {
   id: string;
@@ -38,8 +39,16 @@ export interface ProfileProject {
   id: string;
   title: string;
   description: string;
+  workType: WorkSampleType;
+  professionalField: string | null;
+  role: string | null;
+  completedAt: string | null;
+  outcome: string | null;
   projectUrl: string | null;
+  repositoryUrl: string | null;
   imageUrl: string | null;
+  visibility: ProfileVisibility;
+  isFeatured: boolean;
   skills: ProfileProjectSkill[];
 }
 

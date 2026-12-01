@@ -56,8 +56,8 @@ export function ProjectsManager({
 
   return (
     <ProfileSection
-      title="Portfolio"
-      description={`${projects.length} of ${MAX_PROJECTS} projects. Real work that proves your skills.`}
+      title="My Work"
+      description={`${projects.length} of ${MAX_PROJECTS} work samples. Show what you created and the contribution you made.`}
     >
       {status ? (
         <p
@@ -180,11 +180,11 @@ export function ProjectsManager({
           }}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add a project
+            Add a work sample
         </Button>
         {atLimit ? (
           <p className="mt-2 text-sm text-muted">
-            You have reached the limit of {MAX_PROJECTS} projects.
+            You have reached the limit of {MAX_PROJECTS} work samples.
           </p>
         ) : null}
       </div>

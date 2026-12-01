@@ -3,7 +3,7 @@ import type { FormEvent, ReactElement } from "react";
 import { CircleAlert } from "lucide-react";
 import { ChoiceGroup } from "../../../components/forms/ChoiceGroup";
 import type { ChoiceOption } from "../../../components/forms/ChoiceGroup";
-import { Button, ErrorMessage, Input, Textarea } from "../../../components/ui";
+import { Button, ErrorMessage, Input, Select, Textarea } from "../../../components/ui";
 import { getApiErrorInfo } from "../../../lib/apiError";
 import { toTopLevelErrors } from "../../../lib/fieldErrors";
 import { focusFirstInvalidField } from "../../../lib/forms";
@@ -11,15 +11,22 @@ import { isSafeHttpsUrl } from "../../../lib/url";
 import { toFieldErrors } from "../../../lib/zodErrors";
 import type { ProfileProject, ProfileSkill } from "../../../types/profile";
 import type { ProjectInput } from "../../../types/portfolioEdit";
-import { MAX_PROJECT_SKILLS, projectFormSchema } from "./portfolioSchemas";
+import { MAX_PROJECT_SKILLS, projectFormSchema, workSampleTypeOptions } from "./portfolioSchemas";
 import type { ProjectFormValues } from "./portfolioSchemas";
 import { useCreateProject, useReplaceProject } from "./portfolioMutations";
 
 const FIELD_ORDER = [
   "title",
+  "workType",
+  "professionalField",
+  "role",
+  "completedAt",
   "description",
+  "outcome",
   "projectUrl",
+  "repositoryUrl",
   "imageUrl",
+  "visibility",
   "skillIds",
 ] as const;
 
@@ -31,8 +38,16 @@ function toFormValues(
     return {
       title: "",
       description: "",
+      workType: "project",
+      professionalField: "",
+      role: "",
+      completedAt: "",
+      outcome: "",
       projectUrl: "",
+      repositoryUrl: "",
       imageUrl: "",
+      visibility: "members",
+      isFeatured: false,
       skillIds: [],
     };
   }
@@ -43,8 +58,16 @@ function toFormValues(
   return {
     title: initial.title,
     description: initial.description,
+    workType: initial.workType,
+    professionalField: initial.professionalField ?? "",
+    role: initial.role ?? "",
+    completedAt: initial.completedAt ?? "",
+    outcome: initial.outcome ?? "",
     projectUrl: initial.projectUrl ?? "",
+    repositoryUrl: initial.repositoryUrl ?? "",
     imageUrl: initial.imageUrl ?? "",
+    visibility: initial.visibility,
+    isFeatured: initial.isFeatured,
     skillIds: initial.skills
       .map((skill) => skill.id)
       .filter((id) => profileSkillIds.includes(id)),
@@ -55,9 +78,17 @@ function toInput(values: ProjectFormValues): ProjectInput {
   return {
     title: values.title.trim(),
     description: values.description.trim(),
+    workType: values.workType,
+    professionalField: values.professionalField.trim() || null,
+    role: values.role.trim() || null,
+    completedAt: values.completedAt || null,
+    outcome: values.outcome.trim() || null,
     projectUrl:
       values.projectUrl.trim() === "" ? null : values.projectUrl.trim(),
+    repositoryUrl: values.repositoryUrl.trim() || null,
     imageUrl: values.imageUrl.trim() === "" ? null : values.imageUrl.trim(),
+    visibility: values.visibility,
+    isFeatured: values.isFeatured,
     skillIds: values.skillIds,
   };
 }
@@ -178,8 +209,9 @@ export function ProjectForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <h3 className="text-base font-semibold text-navy">
-        {initial ? "Edit project" : "Add a project"}
+        {initial ? "Edit work sample" : "Add a work sample"}
       </h3>
+      <p className="text-sm text-muted">Add a project, design, article, campaign, product, service, or other example. Work samples are shown as self-submitted unless independently confirmed.</p>
 
       {formError ? (
         <ErrorMessage title="Could not save this project" message={formError} />
@@ -187,7 +219,7 @@ export function ProjectForm({
 
       <Input
         id="proj-title"
-        label="Project title"
+        label="Work title"
         required
         autoFocus
         value={values.title}
@@ -195,37 +227,57 @@ export function ProjectForm({
         error={errors.title}
       />
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Select label="Work type" value={values.workType} onChange={(event) => change({ workType: event.target.value as ProjectFormValues["workType"] })}>
+          {workSampleTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </Select>
+        <Input id="proj-professionalField" label="Professional field (optional)" maxLength={100} placeholder="e.g. Photography, sales, UX design" value={values.professionalField} onChange={(event) => change({ professionalField: event.target.value })} error={errors.professionalField} />
+        <Input id="proj-role" label="Your role (optional)" maxLength={120} placeholder="e.g. Lead designer, editor, founder" value={values.role} onChange={(event) => change({ role: event.target.value })} error={errors.role} />
+        <Input id="proj-completedAt" label="Completion or publication date (optional)" type="date" value={values.completedAt} onChange={(event) => change({ completedAt: event.target.value })} error={errors.completedAt} />
+      </div>
+
       <Textarea
         id="proj-description"
-        label="Description"
+        label="What did you create or contribute?"
         required
         rows={5}
-        hint={`What it is, what you did, and what you learned. ${values.description.length} of 2000 characters.`}
+        hint={`Describe the work, your role, and any outcomes. ${values.description.length} of 2000 characters.`}
         value={values.description}
         onChange={(event) => change({ description: event.target.value })}
         error={errors.description}
       />
 
+      <Textarea id="proj-outcome" label="Results or outcomes (optional)" rows={3} maxLength={1000} hint={`${values.outcome.length}/1000 characters`} value={values.outcome} onChange={(event) => change({ outcome: event.target.value })} error={errors.outcome} />
+
       <Input
         id="proj-projectUrl"
-        label="Project link (optional)"
+        label="Work, publication, or demo link (optional)"
         type="url"
         inputMode="url"
         autoComplete="off"
-        hint="A link to the live project or its code. It must start with https://"
+        hint="A public link to the work, publication, or demo. Use https://"
         value={values.projectUrl}
         onChange={(event) => change({ projectUrl: event.target.value })}
         error={errors.projectUrl}
       />
 
+      <Input id="proj-repositoryUrl" label="Repository or source link (optional)" type="url" inputMode="url" autoComplete="off" hint="Use https://. Only add a link you are allowed to share." value={values.repositoryUrl} onChange={(event) => change({ repositoryUrl: event.target.value })} error={errors.repositoryUrl} />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Select label="Who can see this work?" value={values.visibility} onChange={(event) => change({ visibility: event.target.value as ProjectFormValues["visibility"] })}>
+          <option value="public">Public</option><option value="members">SkillBridge members</option><option value="private">Only me</option>
+        </Select>
+        <label className="flex min-h-11 items-center gap-2 self-end rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink"><input type="checkbox" checked={values.isFeatured} onChange={(event) => change({ isFeatured: event.target.checked })} className="h-4 w-4 accent-[var(--color-brand)]" />Feature this work near the top of my profile</label>
+      </div>
+
       <div>
         <Input
           id="proj-imageUrl"
-          label="Image link (optional)"
+          label="Preview image link (optional)"
           type="url"
           inputMode="url"
           autoComplete="off"
-          hint="A picture of the project. Uploads are not available yet. Use a link starting with https://"
+          hint="A screenshot or preview of the work. Uploads are not available yet. Use https://"
           value={values.imageUrl}
           onChange={(event) => change({ imageUrl: event.target.value })}
           error={errors.imageUrl}

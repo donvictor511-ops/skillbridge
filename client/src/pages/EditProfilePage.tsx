@@ -77,19 +77,24 @@ export default function EditProfilePage(): ReactElement {
 
         {profileQuery.data ? (
           <div className="space-y-6">
+            <nav aria-label="Profile editor sections" className="sticky top-[3.75rem] z-30 -mx-1 overflow-x-auto rounded-xl border border-line bg-surface/95 p-1 shadow-sm backdrop-blur">
+              <ul className="flex min-w-max gap-1">
+                {[{ id: "basics", label: "Basics" }, { id: "skills", label: "Skills" }, { id: "projects", label: "My Work" }, { id: "experience", label: "Experience" }, { id: "education", label: "Education" }, ...(profileQuery.data.accountTypes.includes("client") ? [{ id: "business-details", label: "Business" }] : [])].map(({ id, label }) => <li key={id}><a href={`#${id}`} className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-muted transition-colors hover:bg-page hover:text-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{label}</a></li>)}
+              </ul>
+            </nav>
             <div id="basics" className="scroll-mt-24"><BasicsForm profile={profileQuery.data} /></div>
             <ProfilePreferencesForm profile={profileQuery.data} />
             <div id="skills" className="scroll-mt-24"><SkillsEditor profile={profileQuery.data} /></div>
-            <div id="experience" className="scroll-mt-24"><ExperienceManager experiences={profileQuery.data.experiences} /></div>
-            <div id="education" className="scroll-mt-24"><EducationManager education={profileQuery.data.education} /></div>
             <div id="projects" className="scroll-mt-24">
               <ProjectsManager
                 projects={profileQuery.data.projects}
                 skills={profileQuery.data.skills}
               />
             </div>
+            <div id="experience" className="scroll-mt-24"><ExperienceManager experiences={profileQuery.data.experiences} /></div>
+            <div id="education" className="scroll-mt-24"><EducationManager education={profileQuery.data.education} /></div>
             {profileQuery.data.accountTypes.includes("client") ? (
-              <BusinessForm business={profileQuery.data.business} />
+              <div id="business-details" className="scroll-mt-24"><BusinessForm business={profileQuery.data.business} /></div>
             ) : null}
           </div>
         ) : null}

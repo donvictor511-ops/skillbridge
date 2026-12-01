@@ -1,5 +1,5 @@
 import type { Capability } from "../onboarding/onboarding.options";
-import type { ProfileVisibility } from "./profile.options";
+import type { ProfileVisibility, WorkSampleType } from "./profile.options";
 
 // These types describe EXACTLY what the API sends. A field that is not listed
 // here cannot be sent by accident.
@@ -41,8 +41,16 @@ export interface ProfileProject {
   id: string;
   title: string;
   description: string;
+  workType: WorkSampleType;
+  professionalField: string | null;
+  role: string | null;
+  completedAt: string | null;
+  outcome: string | null;
   projectUrl: string | null;
+  repositoryUrl: string | null;
   imageUrl: string | null;
+  visibility: ProfileVisibility;
+  isFeatured: boolean;
   skills: ProfileProjectSkill[];
 }
 

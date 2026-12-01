@@ -28,7 +28,7 @@ export default function PreviewProfilePage(): ReactElement {
   useDocumentTitle("Preview | SkillBridge");
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm font-semibold text-navy">
           Preview: this is what visitors see
@@ -99,7 +99,7 @@ export default function PreviewProfilePage(): ReactElement {
 
           {/* No "owner" information: this is the visitor view. */}
           <div className="mt-6">
-            <ProfileView profile={profileQuery.data} />
+          <ProfileView profile={{ ...profileQuery.data, projects: profileQuery.data.projects.filter((project) => project.visibility !== "private") }} />
           </div>
         </>
       ) : null}
