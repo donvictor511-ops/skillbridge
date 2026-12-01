@@ -18,6 +18,17 @@ export async function createProject(
   return response.data.data.profile;
 }
 
+export async function uploadWorkPreviewImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("image", file);
+  const response = await apiClient.post<ApiSuccessResponse<{ imageUrl: string }>>(
+    "/profiles/me/work-preview-images",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data.imageUrl;
+}
+
 export async function replaceProject(
   id: string,
   input: ProjectInput,

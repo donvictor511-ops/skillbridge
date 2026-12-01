@@ -73,6 +73,39 @@ export async function uploadProfileImage({
   });
 }
 
+export async function uploadWorkPreviewImage({
+  buffer,
+  userId,
+}: {
+  buffer: Buffer;
+  userId: string;
+}): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: `skillbridge/work-samples/${userId}`,
+        public_id: randomUUID(),
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
+        transformation: [{ width: 1600, height: 1200, crop: "limit", quality: "auto", fetch_format: "auto" }],
+      },
+      (error, result) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        if (!result?.secure_url) {
+          reject(new Error("Cloudinary did not return a work preview URL."));
+          return;
+        }
+        resolve(result.secure_url);
+      },
+    );
+
+    uploadStream.end(buffer);
+  });
+}
+
 // Post and comment media uploads.
 
 export type PostMediaType = "image" | "video";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FormEvent, ReactElement } from "react";
+import type { ChangeEvent, FormEvent, ReactElement } from "react";
 import { CircleAlert } from "lucide-react";
 import { ChoiceGroup } from "../../../components/forms/ChoiceGroup";
 import type { ChoiceOption } from "../../../components/forms/ChoiceGroup";
@@ -11,6 +11,7 @@ import { isSafeHttpsUrl } from "../../../lib/url";
 import { toFieldErrors } from "../../../lib/zodErrors";
 import type { ProfileProject, ProfileSkill } from "../../../types/profile";
 import type { ProjectInput } from "../../../types/portfolioEdit";
+import { uploadWorkPreviewImage } from "../../../services/portfolioEditService";
 import { MAX_PROJECT_SKILLS, projectFormSchema, workSampleTypeOptions } from "./portfolioSchemas";
 import type { ProjectFormValues } from "./portfolioSchemas";
 import { useCreateProject, useReplaceProject } from "./portfolioMutations";
@@ -109,7 +110,7 @@ function ImagePreview({ url }: ImagePreviewProps): ReactElement {
         <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
           We could not load this image. Check the link, or leave it empty. Your
-          project will show a neutral icon instead.
+          work sample will show a neutral icon instead.
         </span>
       </p>
     );
@@ -118,7 +119,7 @@ function ImagePreview({ url }: ImagePreviewProps): ReactElement {
   return (
     <img
       src={url}
-      alt="Preview of the project image"
+      alt="Preview of the work sample image"
       referrerPolicy="no-referrer"
       onError={() => setFailedUrl(url)}
       className="aspect-video w-full rounded-xl border border-line object-cover"
@@ -149,6 +150,8 @@ export function ProjectForm({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   // The link whose picture the person asked to see.
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -173,6 +176,32 @@ export function ProjectForm({
       }
       return remaining;
     });
+  }
+
+  async function handleImageUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    setImageUploadError(null);
+    if (!(["image/jpeg", "image/png", "image/webp"].includes(file.type))) {
+      setImageUploadError("Choose a JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageUploadError("Choose an image smaller than 5 MB.");
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const imageUrl = await uploadWorkPreviewImage(file);
+      change({ imageUrl });
+      setPreviewUrl(imageUrl);
+    } catch (error: unknown) {
+      setImageUploadError(getApiErrorInfo(error).message || "We couldn’t upload this image. Please try again.");
+    } finally {
+      setIsUploadingImage(false);
+    }
   }
 
   function handleError(error: unknown): void {
@@ -214,7 +243,7 @@ export function ProjectForm({
       <p className="text-sm text-muted">Add a project, design, article, campaign, product, service, or other example. Work samples are shown as self-submitted unless independently confirmed.</p>
 
       {formError ? (
-        <ErrorMessage title="Could not save this project" message={formError} />
+        <ErrorMessage title="Could not save this work sample" message={formError} />
       ) : null}
 
       <Input
@@ -271,17 +300,25 @@ export function ProjectForm({
       </div>
 
       <div>
-        <Input
+      <Input
           id="proj-imageUrl"
           label="Preview image link (optional)"
           type="url"
           inputMode="url"
           autoComplete="off"
-          hint="A screenshot or preview of the work. Uploads are not available yet. Use https://"
+          hint="Paste a public image link, or upload an image below. Use https://"
           value={values.imageUrl}
           onChange={(event) => change({ imageUrl: event.target.value })}
           error={errors.imageUrl}
         />
+
+        <div className="mt-3 rounded-xl border border-line bg-page p-3">
+          <label htmlFor="proj-imageUpload" className="block text-sm font-medium text-ink">Upload from your device <span className="font-normal text-muted">(optional)</span></label>
+          <input id="proj-imageUpload" type="file" accept="image/jpeg,image/png,image/webp" disabled={isSaving || isUploadingImage} onChange={(event) => void handleImageUpload(event)} className="mt-2 block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink hover:file:bg-brand/10 disabled:opacity-50" />
+          <p className="mt-2 text-xs leading-5 text-muted">JPEG, PNG, or WebP up to 5 MB. Don’t upload client-confidential material unless you have permission to share it.</p>
+          {isUploadingImage ? <p role="status" className="mt-2 text-sm text-brand">Uploading and preparing your preview…</p> : null}
+          {imageUploadError ? <p role="alert" className="mt-2 text-sm text-danger-strong">{imageUploadError}</p> : null}
+        </div>
 
         <div className="mt-2">
           <Button
@@ -293,8 +330,8 @@ export function ProjectForm({
             Show preview
           </Button>
           <p className="mt-1 text-sm text-muted">
-            The preview loads the picture from that website. Nothing loads until
-            you press this button.
+            Uploads show a preview immediately. For a public image link, nothing
+            loads until you press this button.
           </p>
         </div>
 
@@ -315,7 +352,7 @@ export function ProjectForm({
         <ChoiceGroup
           id="proj-skillIds"
           legend="Skills used in this project"
-          hint={`Choose from your own skills. Up to ${MAX_PROJECT_SKILLS}. This is the proof behind each skill.`}
+          hint={`Choose from your own skills. Up to ${MAX_PROJECT_SKILLS}. These are the skills you used in this work.`}
           options={skillOptions}
           selected={values.skillIds}
           maxSelected={MAX_PROJECT_SKILLS}
@@ -325,11 +362,11 @@ export function ProjectForm({
       )}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
+          <Button variant="secondary" onClick={onCancel} disabled={isSaving || isUploadingImage}>
           Cancel
         </Button>
-        <Button type="submit" loading={isSaving}>
-          {isSaving ? "Saving..." : initial ? "Save project" : "Add project"}
+        <Button type="submit" loading={isSaving || isUploadingImage} disabled={isUploadingImage}>
+          {isUploadingImage ? "Uploading image…" : isSaving ? "Saving..." : initial ? "Save work sample" : "Add work sample"}
         </Button>
       </div>
     </form>

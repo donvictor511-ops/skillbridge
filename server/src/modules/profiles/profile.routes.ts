@@ -9,7 +9,7 @@ import {
   updateMyProfile,
   updateMySkills,
 } from "./profile.controller";
-import { uploadMyProfileImage } from "./profile.upload.controller";
+import { uploadMyProfileImage, uploadMyWorkPreviewImage } from "./profile.upload.controller";
 import { blockProfileUser, listBlockedProfileUsers, listMutedProfileUsers, muteProfileUser, reportProfileUser, reportWorkSample, unblockProfileUser, unmuteProfileUser } from "./profile.moderation.controller";
 import {
   createProjectHandler,
@@ -55,6 +55,13 @@ profileRouter.post(
   requireWriteAccess,
   uploadSingleImage,
   uploadMyProfileImage,
+);
+profileRouter.post(
+  "/me/work-preview-images",
+  requireAuth,
+  requireWriteAccess,
+  uploadSingleImage,
+  uploadMyWorkPreviewImage,
 );
 
 // Experience (your own jobs)
