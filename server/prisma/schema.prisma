@@ -734,6 +734,7 @@ model PortfolioProject {
   imageUrl    String?                 @map("image_url") @db.VarChar(2048)
   visibility  ProfileVisibility       @default(members)
   isFeatured  Boolean                 @default(false) @map("is_featured")
+  featuredOrder Int                   @default(0) @map("featured_order")
   createdAt   DateTime                @default(now()) @map("created_at")
   updatedAt   DateTime                @updatedAt @map("updated_at")
   profile     Profile                 @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -742,6 +743,7 @@ model PortfolioProject {
 
   @@index([profileId])
   @@index([profileId, isFeatured, createdAt])
+  @@index([profileId, isFeatured, featuredOrder, createdAt])
   @@index([profileId, visibility, isFeatured, createdAt])
   @@index([workType, visibility])
   @@map("portfolio_projects")

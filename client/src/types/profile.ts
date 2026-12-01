@@ -49,6 +49,7 @@ export interface ProfileProject {
   imageUrl: string | null;
   visibility: ProfileVisibility;
   isFeatured: boolean;
+  featuredOrder: number;
   skills: ProfileProjectSkill[];
 }
 

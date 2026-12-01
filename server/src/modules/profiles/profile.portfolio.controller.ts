@@ -1,11 +1,12 @@
 import type { Request, Response } from "express";
 import { getSessionUser, markNotCacheable } from "./profile.http";
-import { businessSchema, projectSchema } from "./profile.portfolio.schema";
+import { businessSchema, projectSchema, reorderFeaturedProjectsSchema } from "./profile.portfolio.schema";
 import {
   addProject,
   projectNotFound,
   removeBusiness,
   removeProject,
+  reorderFeaturedProjects,
   replaceProject,
   saveBusiness,
 } from "./profile.portfolio.service";
@@ -59,6 +60,14 @@ export async function deleteProjectHandler(
 
   const profile = await removeProject(user.id, id.data);
 
+  markNotCacheable(res);
+  res.status(200).json({ data: { profile } });
+}
+
+export async function reorderFeaturedProjectsHandler(req: Request, res: Response): Promise<void> {
+  const user = getSessionUser(req);
+  const input = reorderFeaturedProjectsSchema.parse(req.body);
+  const profile = await reorderFeaturedProjects(user.id, input.projectIds);
   markNotCacheable(res);
   res.status(200).json({ data: { profile } });
 }

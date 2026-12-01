@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { Check, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus } from "lucide-react";
 import { Badge, Button, ExternalLink } from "../../../components/ui";
 import { getApiErrorInfo } from "../../../lib/apiError";
 import type { ProfileProject, ProfileSkill } from "../../../types/profile";
 import { ProfileSection } from "../ProfileSection";
 import { ConfirmDelete } from "./ConfirmDelete";
-import { MAX_PROJECTS } from "./portfolioSchemas";
-import { useDeleteProject } from "./portfolioMutations";
+import { MAX_FEATURED_WORK_SAMPLES, MAX_PROJECTS } from "./portfolioSchemas";
+import { useDeleteProject, useReorderFeaturedProjects } from "./portfolioMutations";
 import { ProjectForm } from "./ProjectForm";
 
 // Which form is open: none, the "add" form, or the "edit" form of one project.
@@ -27,14 +27,17 @@ export function ProjectsManager({
   skills,
 }: ProjectsManagerProps): ReactElement {
   const deleteMutation = useDeleteProject();
+  const reorderMutation = useReorderFeaturedProjects();
 
   const [editor, setEditor] = useState<EditorState>({ kind: "closed" });
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [reorderError, setReorderError] = useState<string | null>(null);
 
   const isEditorOpen = editor.kind !== "closed";
   const atLimit = projects.length >= MAX_PROJECTS;
+  const featuredProjects = projects.filter((project) => project.isFeatured);
 
   function handleSaved(message: string): void {
     setEditor({ kind: "closed" });
@@ -54,10 +57,23 @@ export function ProjectsManager({
     });
   }
 
+  function moveFeaturedProject(projectId: string, direction: -1 | 1): void {
+    const from = featuredProjects.findIndex((project) => project.id === projectId);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= featuredProjects.length || reorderMutation.isPending) return;
+    const orderedIds = featuredProjects.map((project) => project.id);
+    [orderedIds[from], orderedIds[to]] = [orderedIds[to], orderedIds[from]];
+    setReorderError(null);
+    reorderMutation.mutate(orderedIds, {
+      onSuccess: () => setStatus("Pinned work order saved."),
+      onError: (error: unknown) => setReorderError(getApiErrorInfo(error).message),
+    });
+  }
+
   return (
     <ProfileSection
       title="My Work"
-      description={`${projects.length} of ${MAX_PROJECTS} work samples. Show what you created and the contribution you made.`}
+      description={`${projects.length} of ${MAX_PROJECTS} work samples. Pin up to ${MAX_FEATURED_WORK_SAMPLES} and set their order on your profile.`}
     >
       {status ? (
         <p
@@ -68,6 +84,7 @@ export function ProjectsManager({
           {status}
         </p>
       ) : null}
+      {reorderError ? <p role="alert" className="mb-4 text-sm text-danger-strong">{reorderError}</p> : null}
 
       {projects.length === 0 && editor.kind !== "add" ? (
         <p className="text-sm text-muted">Nothing added yet.</p>
@@ -76,14 +93,16 @@ export function ProjectsManager({
       <ul className="space-y-4">
         {projects.map((project) => {
           const isEditing = editor.kind === "edit" && editor.id === project.id;
+          const featuredIndex = project.isFeatured ? featuredProjects.findIndex((item) => item.id === project.id) : -1;
 
           return (
             <li key={project.id} className="rounded-xl border border-line p-4">
               {isEditing ? (
                 <ProjectForm
                   profileSkills={skills}
+                  featuredCount={featuredProjects.length}
                   initial={project}
-                  onSaved={() => handleSaved("Project saved.")}
+                  onSaved={() => handleSaved("Work sample saved.")}
                   onCancel={() => setEditor({ kind: "closed" })}
                 />
               ) : (
@@ -125,7 +144,11 @@ export function ProjectsManager({
                       onCancel={() => setDeletingId(null)}
                     />
                   ) : (
-                    <div className="mt-3 flex gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {project.isFeatured && featuredProjects.length > 1 ? <>
+                        <Button variant="secondary" size="sm" disabled={isEditorOpen || reorderMutation.isPending || featuredIndex === 0} aria-label={`Move ${project.title} up among pinned work`} onClick={() => moveFeaturedProject(project.id, -1)}><ArrowUp className="h-4 w-4" aria-hidden="true" />Move up</Button>
+                        <Button variant="secondary" size="sm" disabled={isEditorOpen || reorderMutation.isPending || featuredIndex === featuredProjects.length - 1} aria-label={`Move ${project.title} down among pinned work`} onClick={() => moveFeaturedProject(project.id, 1)}><ArrowDown className="h-4 w-4" aria-hidden="true" />Move down</Button>
+                      </> : null}
                       <Button
                         variant="secondary"
                         size="sm"
@@ -163,7 +186,8 @@ export function ProjectsManager({
           <li className="rounded-xl border border-brand p-4">
             <ProjectForm
               profileSkills={skills}
-              onSaved={() => handleSaved("Project added.")}
+              featuredCount={featuredProjects.length}
+              onSaved={() => handleSaved("Work sample added.")}
               onCancel={() => setEditor({ kind: "closed" })}
             />
           </li>

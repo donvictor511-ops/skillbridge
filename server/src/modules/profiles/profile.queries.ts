@@ -71,7 +71,7 @@ async function findProfileRow(userId: string, workAudience: "owner" | "member" |
       },
       projects: {
         where: workAudience === "owner" ? {} : workAudience === "guest" ? { visibility: "public" } : { visibility: { in: ["public", "members"] } },
-        orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+        orderBy: [{ isFeatured: "desc" }, { featuredOrder: "asc" }, { createdAt: "desc" }],
         select: {
           id: true,
           title: true,
@@ -86,6 +86,7 @@ async function findProfileRow(userId: string, workAudience: "owner" | "member" |
           imageUrl: true,
           visibility: true,
           isFeatured: true,
+          featuredOrder: true,
           skills: { select: { skill: { select: { id: true, name: true } } } },
         },
       },
@@ -137,6 +138,7 @@ export function toPublicProfile(
     imageUrl: project.imageUrl,
     visibility: project.visibility,
     isFeatured: project.isFeatured,
+    featuredOrder: project.featuredOrder,
     skills: project.skills.map((link) => link.skill).sort(byName),
   }));
 

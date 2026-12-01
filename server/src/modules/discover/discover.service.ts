@@ -150,7 +150,7 @@ export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
         _count: { select: { projects: { where: { visibility: { in: ["public", "members"] } } } } },
         projects: {
           where: { visibility: { in: ["public", "members"] } },
-          orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+          orderBy: [{ isFeatured: "desc" }, { featuredOrder: "asc" }, { createdAt: "desc" }],
           take: 1,
           select: { title: true, imageUrl: true, workType: true },
         },
@@ -212,7 +212,7 @@ export async function recommendProfiles(viewerId: string) {
       interests: true, goals: true,
       user: { select: { capabilities: true, skills: { select: { skill: { select: { id: true, name: true } } } } } },
       _count: { select: { projects: { where: { visibility: { in: ["public", "members"] } } } } },
-      projects: { where: { visibility: { in: ["public", "members"] } }, orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }], take: 1, select: { title: true, imageUrl: true, workType: true } },
+      projects: { where: { visibility: { in: ["public", "members"] } }, orderBy: [{ isFeatured: "desc" }, { featuredOrder: "asc" }, { createdAt: "desc" }], take: 1, select: { title: true, imageUrl: true, workType: true } },
     },
   });
   const mutualCounts = await getMutualConnectionCounts(viewerId, profiles.map((profile) => profile.userId));

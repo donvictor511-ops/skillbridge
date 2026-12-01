@@ -1,7 +1,7 @@
 import { prisma } from "../../db/prisma";
 import { AppError } from "../../utils/appError";
 import type { AuthUser } from "../auth/auth.types";
-import { MAX_PROJECTS } from "./profile.options";
+import { MAX_FEATURED_PROJECTS, MAX_PROJECTS } from "./profile.options";
 import type { BusinessInput, ProjectInput } from "./profile.portfolio.schema";
 import { getOwnProfileId } from "./profile.sections.service";
 import { getOwnerProfile } from "./profile.service";
@@ -9,6 +9,19 @@ import type { OwnerProfile } from "./profile.types";
 
 export function projectNotFound(): AppError {
   return new AppError(404, "PROJECT_NOT_FOUND", "Project not found.");
+}
+
+type PortfolioTransaction = Pick<typeof prisma, "portfolioProject">;
+
+async function compactFeaturedOrder(tx: PortfolioTransaction, profileId: string): Promise<void> {
+  const featured = await tx.portfolioProject.findMany({
+    where: { profileId, isFeatured: true },
+    orderBy: [{ featuredOrder: "asc" }, { createdAt: "desc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  for (const [featuredOrder, project] of featured.entries()) {
+    await tx.portfolioProject.update({ where: { id: project.id }, data: { featuredOrder } });
+  }
 }
 
 // Every skill chosen for a project must be on the user's OWN skills list.
@@ -63,8 +76,11 @@ export async function addProject(
 
   // One database call creates the project AND its skill links together.
   await prisma.$transaction(async (tx) => {
-    if (input.isFeatured) {
-      await tx.portfolioProject.updateMany({ where: { profileId }, data: { isFeatured: false } });
+    const featuredOrder = input.isFeatured
+      ? await tx.portfolioProject.count({ where: { profileId, isFeatured: true } })
+      : 0;
+    if (input.isFeatured && featuredOrder >= MAX_FEATURED_PROJECTS) {
+      throw new AppError(409, "FEATURED_LIMIT_REACHED", `Pin up to ${MAX_FEATURED_PROJECTS} work samples to your profile.`);
     }
     await tx.portfolioProject.create({
       data: {
@@ -81,6 +97,7 @@ export async function addProject(
         imageUrl: input.imageUrl,
         visibility: input.visibility,
         isFeatured: input.isFeatured,
+        featuredOrder,
         skills: { create: input.skillIds.map((skillId) => ({ skillId })) },
       },
     });
@@ -101,15 +118,19 @@ export async function replaceProject(
     // FIRST: Check whether this project belongs to this user.
     const existingProject = await tx.portfolioProject.findFirst({
       where: { id: projectId, profileId },
-      select: { id: true },
+      select: { id: true, isFeatured: true, featuredOrder: true },
     });
 
     if (!existingProject) {
       throw projectNotFound();
     }
 
-    if (input.isFeatured) {
-      await tx.portfolioProject.updateMany({ where: { profileId, id: { not: projectId } }, data: { isFeatured: false } });
+    let featuredOrder = existingProject.featuredOrder;
+    if (input.isFeatured && !existingProject.isFeatured) {
+      featuredOrder = await tx.portfolioProject.count({ where: { profileId, isFeatured: true } });
+      if (featuredOrder >= MAX_FEATURED_PROJECTS) {
+        throw new AppError(409, "FEATURED_LIMIT_REACHED", `Pin up to ${MAX_FEATURED_PROJECTS} work samples to your profile.`);
+      }
     }
 
     // SECOND: Validate skills only after ownership is confirmed.
@@ -131,11 +152,16 @@ export async function replaceProject(
         imageUrl: input.imageUrl,
         visibility: input.visibility,
         isFeatured: input.isFeatured,
+        featuredOrder: input.isFeatured ? featuredOrder : 0,
       },
     });
 
     if (result.count === 0) {
       throw projectNotFound();
+    }
+
+    if (existingProject.isFeatured && !input.isFeatured) {
+      await compactFeaturedOrder(tx, profileId);
     }
 
     // FOURTH: Replace the project's skill links.
@@ -154,20 +180,45 @@ export async function replaceProject(
   return getOwnerProfile(userId);
 }
 
+export async function reorderFeaturedProjects(userId: string, projectIds: string[]): Promise<OwnerProfile> {
+  const profileId = await getOwnProfileId(userId);
+  await prisma.$transaction(async (tx) => {
+    const currentFeatured = await tx.portfolioProject.findMany({
+      where: { profileId, isFeatured: true },
+      select: { id: true },
+    });
+    const currentIds = new Set(currentFeatured.map(({ id }) => id));
+    if (projectIds.length !== currentIds.size || projectIds.some((id) => !currentIds.has(id))) {
+      throw new AppError(400, "INVALID_FEATURED_ORDER", "Choose every pinned work sample before rearranging them.");
+    }
+    for (const [featuredOrder, id] of projectIds.entries()) {
+      await tx.portfolioProject.updateMany({
+        where: { id, profileId, isFeatured: true },
+        data: { featuredOrder },
+      });
+    }
+  });
+  return getOwnerProfile(userId);
+}
+
 export async function removeProject(
   userId: string,
   projectId: string,
 ): Promise<OwnerProfile> {
   const profileId = await getOwnProfileId(userId);
 
-  // The skill links are deleted automatically (cascade).
-  const result = await prisma.portfolioProject.deleteMany({
-    where: { id: projectId, profileId },
-  });
+  await prisma.$transaction(async (tx) => {
+    const project = await tx.portfolioProject.findFirst({
+      where: { id: projectId, profileId },
+      select: { isFeatured: true },
+    });
+    if (!project) throw projectNotFound();
 
-  if (result.count === 0) {
-    throw projectNotFound();
-  }
+    // The skill links are deleted automatically (cascade).
+    const result = await tx.portfolioProject.deleteMany({ where: { id: projectId, profileId } });
+    if (result.count === 0) throw projectNotFound();
+    if (project.isFeatured) await compactFeaturedOrder(tx, profileId);
+  });
 
   return getOwnerProfile(userId);
 }

@@ -3,6 +3,7 @@ import {
   deleteBusiness,
   deleteProject,
   replaceProject,
+  reorderFeaturedProjects,
   saveBusiness,
 } from "../../../services/portfolioEditService";
 import type { ProjectInput } from "../../../types/portfolioEdit";
@@ -25,6 +26,10 @@ export function useReplaceProject() {
 
 export function useDeleteProject() {
   return useOwnerProfileMutation(deleteProject);
+}
+
+export function useReorderFeaturedProjects() {
+  return useOwnerProfileMutation(reorderFeaturedProjects);
 }
 
 export function useSaveBusiness() {

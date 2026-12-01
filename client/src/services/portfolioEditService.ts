@@ -47,6 +47,14 @@ export async function deleteProject(id: string): Promise<OwnerProfile> {
   return response.data.data.profile;
 }
 
+export async function reorderFeaturedProjects(projectIds: string[]): Promise<OwnerProfile> {
+  const response = await apiClient.patch<OwnerProfileResponse>(
+    "/profiles/me/projects/featured-order",
+    { projectIds },
+  );
+  return response.data.data.profile;
+}
+
 // ------------------------------------------------------------------- company
 
 export async function saveBusiness(

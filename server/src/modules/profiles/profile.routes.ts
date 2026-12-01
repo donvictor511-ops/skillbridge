@@ -15,6 +15,7 @@ import {
   createProjectHandler,
   deleteBusinessHandler,
   deleteProjectHandler,
+  reorderFeaturedProjectsHandler,
   replaceProjectHandler,
   saveBusinessHandler,
 } from "./profile.portfolio.controller";
@@ -96,6 +97,7 @@ profileRouter.delete(
 
 // Portfolio projects (your own work)
 profileRouter.post("/me/projects", requireAuth, requireWriteAccess, createProjectHandler);
+profileRouter.patch("/me/projects/featured-order", requireAuth, requireWriteAccess, reorderFeaturedProjectsHandler);
 profileRouter.put(
   "/me/projects/:projectId",
   requireAuth,

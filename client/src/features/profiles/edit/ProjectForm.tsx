@@ -12,7 +12,7 @@ import { toFieldErrors } from "../../../lib/zodErrors";
 import type { ProfileProject, ProfileSkill } from "../../../types/profile";
 import type { ProjectInput } from "../../../types/portfolioEdit";
 import { uploadWorkPreviewImage } from "../../../services/portfolioEditService";
-import { MAX_PROJECT_SKILLS, projectFormSchema, workSampleLinkLabels, workSampleTypeOptions } from "./portfolioSchemas";
+import { MAX_FEATURED_WORK_SAMPLES, MAX_PROJECT_SKILLS, projectFormSchema, workSampleLinkLabels, workSampleTypeOptions } from "./portfolioSchemas";
 import type { ProjectFormValues } from "./portfolioSchemas";
 import { useCreateProject, useReplaceProject } from "./portfolioMutations";
 
@@ -130,6 +130,7 @@ function ImagePreview({ url }: ImagePreviewProps): ReactElement {
 interface ProjectFormProps {
   // The skills on your profile: the only skills a project can use.
   profileSkills: ProfileSkill[];
+  featuredCount: number;
   // Present when editing an existing project. Missing when adding a new one.
   initial?: ProfileProject;
   onSaved: () => void;
@@ -138,6 +139,7 @@ interface ProjectFormProps {
 
 export function ProjectForm({
   profileSkills,
+  featuredCount,
   initial,
   onSaved,
   onCancel,
@@ -157,6 +159,7 @@ export function ProjectForm({
 
   const isSaving = createMutation.isPending || replaceMutation.isPending;
   const linkLabels = workSampleLinkLabels[values.workType];
+  const canFeature = Boolean(initial?.isFeatured) || featuredCount < MAX_FEATURED_WORK_SAMPLES;
 
   const trimmedImageUrl = values.imageUrl.trim();
   const canPreview = isSafeHttpsUrl(trimmedImageUrl);
@@ -297,8 +300,9 @@ export function ProjectForm({
         <Select label="Who can see this work?" value={values.visibility} onChange={(event) => change({ visibility: event.target.value as ProjectFormValues["visibility"] })}>
           <option value="public">Public</option><option value="members">SkillBridge members</option><option value="private">Only me</option>
         </Select>
-        <label className="flex min-h-11 items-center gap-2 self-end rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink"><input type="checkbox" checked={values.isFeatured} onChange={(event) => change({ isFeatured: event.target.checked })} className="h-4 w-4 accent-[var(--color-brand)]" />Feature this work near the top of my profile</label>
+        <label className="flex min-h-11 items-center gap-2 self-end rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink"><input type="checkbox" checked={values.isFeatured} disabled={!values.isFeatured && !canFeature} onChange={(event) => change({ isFeatured: event.target.checked })} className="h-4 w-4 accent-[var(--color-brand)] disabled:opacity-50" />Pin this work near the top</label>
       </div>
+      {!canFeature && !values.isFeatured ? <p className="text-xs text-muted">You can pin up to {MAX_FEATURED_WORK_SAMPLES} work samples. Unpin one to make room.</p> : null}
 
       <div>
       <Input

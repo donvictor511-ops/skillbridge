@@ -6,6 +6,7 @@ import type { WorkSampleType, ProfileVisibility } from "../../../types/profile";
 // the real authority. The numbers must match the server.
 export const MAX_PROJECTS = 20;
 export const MAX_PROJECT_SKILLS = 10;
+export const MAX_FEATURED_WORK_SAMPLES = 3;
 
 export const workSampleTypeOptions: { value: WorkSampleType; label: string }[] = [
   { value: "project", label: "Project" },

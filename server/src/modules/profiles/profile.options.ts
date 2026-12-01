@@ -23,6 +23,7 @@ export const MAX_YEAR = 2100;
 
 // Portfolio projects
 export const MAX_PROJECTS = 20;
+export const MAX_FEATURED_PROJECTS = 3;
 export const MAX_PROJECT_SKILLS = 10;
 export const MAX_PROJECT_TITLE = 100;
 export const MAX_PROJECT_DESCRIPTION = 2000;

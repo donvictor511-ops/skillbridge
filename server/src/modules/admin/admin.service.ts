@@ -108,7 +108,17 @@ export async function resolveReport(actorId: string, type: "user" | "post" | "co
       const report = await tx.userReport.findUnique({ where: { id: reportId }, select: { id: true, reportedUserId: true, workSampleId: true } });
       if (!report) throw new AppError(404, "REPORT_NOT_FOUND", "Report not found.");
       if (input.action === "remove" && !report.workSampleId) throw new AppError(400, "CONTENT_NOT_FOUND", "This report has no removable work sample target.");
-      if (input.action === "remove" && report.workSampleId) await tx.portfolioProject.deleteMany({ where: { id: report.workSampleId } });
+      if (input.action === "remove" && report.workSampleId) {
+        const workSample = await tx.portfolioProject.findUnique({ where: { id: report.workSampleId }, select: { profileId: true, isFeatured: true } });
+        if (!workSample) throw new AppError(404, "CONTENT_NOT_FOUND", "This work sample has already been removed.");
+        await tx.portfolioProject.delete({ where: { id: report.workSampleId } });
+        if (workSample.isFeatured) {
+          const featured = await tx.portfolioProject.findMany({ where: { profileId: workSample.profileId, isFeatured: true }, orderBy: [{ featuredOrder: "asc" }, { createdAt: "desc" }, { id: "asc" }], select: { id: true } });
+          for (const [featuredOrder, sample] of featured.entries()) {
+            await tx.portfolioProject.update({ where: { id: sample.id }, data: { featuredOrder } });
+          }
+        }
+      }
       const status = input.action === "dismiss" ? "dismissed" : input.action === "remove" ? "actioned" : "reviewed";
       await tx.userReport.update({ where: { id: reportId }, data: { status, resolvedById: actorId, resolvedAt: new Date() } });
       await tx.adminAction.create({ data: { actorId, targetUserId: report.reportedUserId, targetType: report.workSampleId ? "work_sample" : "user_report", targetId: report.workSampleId ?? reportId, action: input.action, reason: input.reason } });

@@ -8,6 +8,7 @@ import {
   MAX_PROJECT_DESCRIPTION,
   MAX_PROJECT_SKILLS,
   MAX_PROJECT_TITLE,
+  MAX_FEATURED_PROJECTS,
   MAX_WORK_FIELD,
   MAX_WORK_OUTCOME,
   MAX_WORK_ROLE,
@@ -71,6 +72,13 @@ export const projectSchema = z.object({
 });
 
 export type ProjectInput = z.infer<typeof projectSchema>;
+
+export const reorderFeaturedProjectsSchema = z.object({
+  projectIds: z.array(z.uuid()).max(MAX_FEATURED_PROJECTS),
+}).refine(({ projectIds }) => new Set(projectIds).size === projectIds.length, {
+  message: "A featured work sample can only appear once.",
+  path: ["projectIds"],
+});
 
 // The API uses friendly sizes ("11-50"). The database uses enum names.
 const SIZE_RANGE_TO_DB = {
