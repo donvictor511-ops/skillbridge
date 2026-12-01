@@ -5,6 +5,9 @@ import { AppError } from "../../utils/appError";
 import { notifyAdministrators } from "../notifications/notifications.service";
 import { getSessionUser, markNotCacheable } from "./profile.http";
 import { userIdSchema } from "./profile.schema";
+import { sectionIdSchema } from "./profile.sections.schema";
+import { getProfileForViewer } from "./profile.service";
+import { workSampleReportSchema } from "./profile.moderation.schema";
 
 const reportSchema = z.object({
   reason: z.enum(["spam", "harassment", "inappropriate_content", "impersonation", "other"]),
@@ -112,6 +115,49 @@ export async function reportProfileUser(req: Request, res: Response): Promise<vo
   await prisma.$transaction(async (tx) => {
     const report = await tx.userReport.create({ data: { reporterId: viewer.id, reportedUserId, ...input }, select: { id: true } });
     await notifyAdministrators(tx, { actorId: viewer.id, type: "moderation_report", message: "A member was reported and needs review.", resourceId: report.id });
+  });
+  markNotCacheable(res);
+  res.status(201).json({ data: { reported: true } });
+}
+
+export async function reportWorkSample(req: Request, res: Response): Promise<void> {
+  const viewer = getSessionUser(req);
+  const reportedUserId = targetId(req);
+  const parsedWorkId = sectionIdSchema.safeParse(req.params.workId);
+  if (!parsedWorkId.success) throw new AppError(404, "WORK_SAMPLE_NOT_FOUND", "Work sample not found.");
+  const input = workSampleReportSchema.parse(req.body);
+
+  // Reuse the profile's access rules so blocked, private, and otherwise hidden
+  // work samples cannot be used as report-target or existence probes.
+  const profile = await getProfileForViewer(reportedUserId, viewer);
+  const work = profile.projects.find(({ id }) => id === parsedWorkId.data);
+  if (!work) throw new AppError(404, "WORK_SAMPLE_NOT_FOUND", "Work sample not found.");
+
+  const existing = await prisma.userReport.findFirst({
+    where: { reporterId: viewer.id, workSampleId: work.id, status: "pending" },
+    select: { id: true },
+  });
+  if (existing) throw new AppError(409, "REPORT_ALREADY_SUBMITTED", "You already reported this work sample. It is awaiting review.");
+
+  const snapshot = `Work sample: ${work.title.slice(0, 120)}. Reporter notes: ${input.details ?? "None provided."}`.slice(0, 1000);
+  await prisma.$transaction(async (tx) => {
+    const report = await tx.userReport.create({
+      data: {
+        reporterId: viewer.id,
+        reportedUserId,
+        workSampleId: work.id,
+        targetKind: "work_sample",
+        reason: input.reason,
+        details: snapshot,
+      },
+      select: { id: true },
+    });
+    await notifyAdministrators(tx, {
+      actorId: viewer.id,
+      type: "moderation_report",
+      message: "A work sample was reported and needs review.",
+      resourceId: report.id,
+    });
   });
   markNotCacheable(res);
   res.status(201).json({ data: { reported: true } });

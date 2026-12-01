@@ -13,7 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "tsx scripts/recoverKnownMigration.ts && prisma migrate deploy",
     "db:check": "tsx src/db/checkConnection.ts",
-    "test:unit": "npm run build && node --test dist/middleware/rateLimit.test.js dist/middleware/requireTrustedOrigin.test.js dist/modules/messages/presence.service.test.js dist/modules/messages/messageNotificationPreview.test.js dist/modules/notifications/deviceTokenCrypto.test.js dist/modules/notifications/pushDeliveryQueue.test.js dist/modules/posts/postVisibility.test.js dist/modules/posts/posts.schema.test.js dist/modules/profiles/profile.portfolio.schema.test.js",
+    "test:unit": "npm run build && node --test dist/middleware/rateLimit.test.js dist/middleware/requireTrustedOrigin.test.js dist/modules/messages/presence.service.test.js dist/modules/messages/messageNotificationPreview.test.js dist/modules/notifications/deviceTokenCrypto.test.js dist/modules/notifications/pushDeliveryQueue.test.js dist/modules/posts/postVisibility.test.js dist/modules/posts/posts.schema.test.js dist/modules/profiles/profile.portfolio.schema.test.js dist/modules/profiles/profile.moderation.schema.test.js",
     "admin:set": "tsx scripts/set-admin.ts",
     "test:smoke": "bash scripts/smoke-auth.sh",
     "test:smoke:profiles": "bash scripts/smoke-profiles.sh",

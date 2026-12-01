@@ -3,9 +3,9 @@ import type { ReactElement } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, BarChart3, Flag, Shield, Users, UserX, MessageSquareText, BriefcaseBusiness, RefreshCw, ScanSearch } from "lucide-react";
 import { Navigate, useSearchParams } from "react-router";
-import { paths } from "../../app/paths";
+import { paths, profilePath } from "../../app/paths";
 import { useCurrentUser } from "../auth/authQueries";
-import { Badge, Card, EmptyState, Spinner } from "../../components/ui";
+import { Badge, Card, EmptyState, ExternalLink, Spinner } from "../../components/ui";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { getApiErrorInfo } from "../../lib/apiError";
 import type { AdminAppeal, AdminModerationCase, AdminReport, AdminUser } from "./adminService";
@@ -57,7 +57,7 @@ export function AdminDashboardPage(): ReactElement {
     userMutation.mutate({ userId: user.id, action, reason: reason.trim(), durationDays: 7 });
   }
   function changeReport(report: AdminReport, action: "review" | "dismiss" | "remove") {
-    if (action === "remove" && !window.confirm("Remove this reported content from SkillBridge? The report and content snapshot will remain in moderation history.")) return;
+    if (action === "remove" && !window.confirm(`Remove this reported ${report.workSample ? "work sample" : "content"} from SkillBridge? The report and content snapshot will remain in moderation history.`)) return;
     const defaultReason = action === "remove"
       ? `Content removed for violating guidelines: ${report.reason.replaceAll("_", " ")}.`
       : action === "dismiss" ? "Reviewed; no guideline violation found." : "Reviewed by an administrator.";
@@ -106,8 +106,8 @@ export function AdminDashboardPage(): ReactElement {
       {users.isPending ? <div className="flex justify-center py-10"><Spinner label="Loading users" /></div> : users.data?.pages.some((page) => page.items.length) ? <div className="mt-5 divide-y divide-line">{users.data.pages.flatMap((page) => page.items).map((user) => <UserRow key={user.id} user={user} pending={userMutation.isPending} onAction={changeUser} />)}</div> : <EmptyState title="No members found" description="Try another name or email." />}
       {users.data && users.hasNextPage ? <LoadMoreButton label="members" loaded={users.data.pages.reduce((count, page) => count + page.items.length, 0)} total={users.data.pages[0]?.total ?? 0} loading={users.isFetchingNextPage} onClick={() => void users.fetchNextPage()} /> : null}
       {users.isFetchNextPageError ? <p role="alert" className="mt-3 text-center text-sm text-danger-strong">Could not load more members. Try again.</p> : null}</Card> : null}
-    {section === "reports" ? <Card><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-navy">Reports inbox</h2><p className="mt-1 text-sm text-muted">Review profile, post, comment, and community reports.</p></div><select aria-label="Filter report status" value={reportStatus} onChange={(event) => { setReportStatus(event.target.value); setReportPage(1); }} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm"><option value="pending">Pending</option><option value="all">All reports</option><option value="reviewed">Reviewed</option><option value="actioned">Actioned</option><option value="dismissed">Dismissed</option></select></div>
-      {reports.isPending ? <div className="flex justify-center py-10"><Spinner label="Loading reports" /></div> : reports.data?.items.length ? <div className="mt-5 space-y-3">{reports.data.items.map((report) => <ReportRow key={`${report.type}-${report.id}`} report={report} pending={reportMutation.isPending} onAction={changeReport} />)}</div> : <EmptyState title="No reports to review" description="Reports from profiles, posts, comments, and communities will appear here." icon={Flag} />}
+    {section === "reports" ? <Card><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-navy">Reports inbox</h2><p className="mt-1 text-sm text-muted">Review profiles, work samples, posts, comments, and communities.</p></div><select aria-label="Filter report status" value={reportStatus} onChange={(event) => { setReportStatus(event.target.value); setReportPage(1); }} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm"><option value="pending">Pending</option><option value="all">All reports</option><option value="reviewed">Reviewed</option><option value="actioned">Actioned</option><option value="dismissed">Dismissed</option></select></div>
+      {reports.isPending ? <div className="flex justify-center py-10"><Spinner label="Loading reports" /></div> : reports.data?.items.length ? <div className="mt-5 space-y-3">{reports.data.items.map((report) => <ReportRow key={`${report.type}-${report.id}`} report={report} pending={reportMutation.isPending} onAction={changeReport} />)}</div> : <EmptyState title="No reports to review" description="Reports from profiles, work samples, posts, comments, and communities will appear here." icon={Flag} />}
       {reports.data ? <Pager page={reports.data.page} total={reports.data.total} pageSize={reports.data.pageSize} onPage={setReportPage} /> : null}</Card> : null}
     {section === "history" ? <Card><h2 className="text-lg font-semibold text-navy">Moderation history</h2><p className="mt-1 text-sm text-muted">Every administrative decision is recorded for accountability.</p>
       {history.isPending ? <div className="flex justify-center py-10"><Spinner label="Loading moderation history" /></div> : history.data?.items.length ? <div className="mt-5 divide-y divide-line">{history.data.items.map((item) => <div key={item.id} className="py-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-semibold text-ink">{item.action.replaceAll("_", " ")} · {item.targetType.replaceAll("_", " ")}</p><time className="text-xs text-muted">{dateTime(item.createdAt)}</time></div><p className="mt-1 text-sm text-muted">{item.reason}</p><p className="mt-1 text-xs text-muted">By {item.actor?.profile?.displayName ?? item.actor?.email ?? "Former administrator"}{item.targetUser ? ` · ${item.targetUser.profile?.displayName ?? item.targetUser.email}` : ""}</p></div>)}</div> : <EmptyState title="No moderation actions yet" description="Completed report reviews and account actions will appear here." icon={Activity} />}
@@ -134,9 +134,12 @@ function UserRow({ user, pending, onAction }: { user: AdminUser; pending: boolea
 function ReportRow({ report, pending, onAction }: { report: AdminReport; pending: boolean; onAction: (report: AdminReport, action: "review" | "dismiss" | "remove") => void }): ReactElement {
   const author = report.targetAuthor ?? report.targetUser;
   const authorName = author?.profile?.displayName ?? author?.email;
-  const reportedTarget = report.type === "user"
-    ? report.targetUser?.profile?.displayName ?? report.targetUser?.email ?? "Unavailable account"
-    : report.community?.name ?? report.targetKind.replaceAll("_", " ");
+  let reportedTarget = report.community?.name ?? report.targetKind.replaceAll("_", " ");
+  if (report.type === "user") {
+    reportedTarget = report.targetKind === "work_sample"
+      ? report.workSample?.title ?? "Removed work sample"
+      : report.targetUser?.profile?.displayName ?? report.targetUser?.email ?? "Unavailable account";
+  }
   return (
     <article className="rounded-xl border border-line p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -153,10 +156,12 @@ function ReportRow({ report, pending, onAction }: { report: AdminReport; pending
           {report.status === "pending" ? <>
             <button type="button" disabled={pending} onClick={() => onAction(report, "review")} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-page disabled:opacity-50">Mark reviewed</button>
             <button type="button" disabled={pending} onClick={() => onAction(report, "dismiss")} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-muted hover:bg-page disabled:opacity-50">Dismiss</button>
-            {report.type !== "user" && report.content ? <button type="button" disabled={pending} onClick={() => onAction(report, "remove")} className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90 disabled:opacity-50">Remove content</button> : null}
+            {report.workSample ? <button type="button" disabled={pending} onClick={() => onAction(report, "remove")} className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90 disabled:opacity-50">Remove work sample</button> : report.type !== "user" && report.content ? <button type="button" disabled={pending} onClick={() => onAction(report, "remove")} className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:bg-danger/90 disabled:opacity-50">Remove content</button> : null}
           </> : null}
         </div>
       </div>
+      {report.workSample ? <div className="mt-3 rounded-lg border border-line bg-page p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted">{report.workSample.workType.replaceAll("_", " ")} · Self-submitted work</p><p className="mt-1 text-sm text-ink">A link or sample does not independently verify ownership or contribution.</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm"><a href={`${profilePath(report.workSample.profile.userId)}?workId=${encodeURIComponent(report.workSample.id)}#profile-work`} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline underline-offset-4">Open reported work sample</a>{report.workSample.projectUrl ? <ExternalLink href={report.workSample.projectUrl}>Project link</ExternalLink> : null}{report.workSample.repositoryUrl ? <ExternalLink href={report.workSample.repositoryUrl}>Repository or source</ExternalLink> : null}</div></div> : null}
+      {report.targetKind === "work_sample" && !report.workSample ? <p className="mt-3 rounded-lg bg-page p-3 text-sm text-muted">This work sample has been removed. The report notes retain the submitted context.</p> : null}
       {report.community?.guidelines ? <div className="mt-3 rounded-lg border border-brand/15 bg-brand/5 p-3"><p className="text-xs font-semibold text-navy">Guidelines for {report.community.name}</p><p className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-sm text-muted">{report.community.guidelines}</p></div> : null}
       {report.content ? <blockquote className="mt-3 max-h-32 overflow-auto whitespace-pre-wrap rounded-lg bg-page p-3 text-sm text-muted">{report.content}</blockquote> : null}
       {report.details ? <p className="mt-3 text-sm text-muted">Reporter’s details: {report.details}</p> : null}

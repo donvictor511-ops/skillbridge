@@ -20,6 +20,7 @@ export interface AdminReport {
   targetUser?: AdminUser;
   targetAuthor?: { id: string; email: string; profile: { displayName: string; avatarUrl: string | null } | null } | null;
   community?: { id: string; name: string; guidelines: string };
+  workSample?: { id: string; title: string; workType: string; projectUrl: string | null; repositoryUrl: string | null; profile: { userId: string } } | null;
 }
 export interface AdminHistory {
   id: string; targetType: string; targetId: string | null; action: string; reason: string; createdAt: string;

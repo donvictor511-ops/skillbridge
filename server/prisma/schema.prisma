@@ -396,6 +396,8 @@ model UserReport {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   reporterId     String   @map("reporter_id") @db.Uuid
   reportedUserId String   @map("reported_user_id") @db.Uuid
+  workSampleId   String?  @map("work_sample_id") @db.Uuid
+  targetKind     String   @default("user") @map("target_kind") @db.VarChar(30)
   reason         String   @db.VarChar(40)
   details        String?  @db.VarChar(1000)
   status         CommunityReportStatus @default(pending)
@@ -404,9 +406,11 @@ model UserReport {
   resolvedById   String?  @map("resolved_by_id") @db.Uuid
   reporter       User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
   reportedUser   User     @relation("Reported", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  workSample     PortfolioProject? @relation(fields: [workSampleId], references: [id], onDelete: SetNull)
   resolvedBy     User?    @relation("UserReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
 
   @@index([reportedUserId, createdAt])
+  @@index([workSampleId, createdAt])
   @@index([reporterId, createdAt])
   @@map("user_reports")
 }
@@ -734,6 +738,7 @@ model PortfolioProject {
   updatedAt   DateTime                @updatedAt @map("updated_at")
   profile     Profile                 @relation(fields: [profileId], references: [id], onDelete: Cascade)
   skills      PortfolioProjectSkill[]
+  reports     UserReport[]
 
   @@index([profileId])
   @@index([profileId, isFeatured, createdAt])

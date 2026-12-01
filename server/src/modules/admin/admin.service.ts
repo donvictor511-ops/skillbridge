@@ -89,13 +89,13 @@ export async function listReports(page: number, status: ReportStatus | "all") {
   const candidatesNeeded = page * pageSize;
   const [posts, users, communities, postTotal, userTotal, communityTotal] = await Promise.all([
     prisma.postReport.findMany({ where: statusWhere, include: { reporter: { select: reporterSelect }, reportedUser: { select: personSelect }, post: { select: { id: true, content: true } }, comment: { select: { id: true, content: true, postId: true } } }, orderBy: { createdAt: "desc" }, take: candidatesNeeded }),
-    prisma.userReport.findMany({ where: statusWhere, include: { reporter: { select: reporterSelect }, reportedUser: { select: personSelect } }, orderBy: { createdAt: "desc" }, take: candidatesNeeded }),
+    prisma.userReport.findMany({ where: statusWhere, include: { reporter: { select: reporterSelect }, reportedUser: { select: personSelect }, workSample: { select: { id: true, title: true, workType: true, projectUrl: true, repositoryUrl: true, profile: { select: { userId: true } } } } }, orderBy: { createdAt: "desc" }, take: candidatesNeeded }),
     prisma.communityReport.findMany({ where: statusWhere, include: { reporter: { select: reporterSelect }, community: { select: { id: true, name: true, guidelines: true } }, post: { select: { id: true, content: true, author: { select: reporterSelect } } }, comment: { select: { id: true, content: true, postId: true, author: { select: reporterSelect } } } }, orderBy: { createdAt: "desc" }, take: candidatesNeeded }),
     prisma.postReport.count({ where: statusWhere }), prisma.userReport.count({ where: statusWhere }), prisma.communityReport.count({ where: statusWhere }),
   ]);
   const normalized = [
     ...posts.map((r) => ({ id: r.id, type: "post" as const, targetId: r.post?.id ?? r.comment?.id ?? null, targetKind: r.commentId ? "comment" : "post", content: r.comment?.content ?? r.post?.content ?? r.contentSnapshot, status: r.status, reason: r.reason, details: r.details, createdAt: r.createdAt.toISOString(), reporter: r.reporter, targetUser: r.reportedUser, targetAuthor: r.reportedUser })),
-    ...users.map((r) => ({ id: r.id, type: "user" as const, targetId: r.reportedUserId, targetKind: "user", content: null, status: r.status, reason: r.reason, details: r.details, createdAt: r.createdAt.toISOString(), reporter: r.reporter, targetUser: r.reportedUser })),
+    ...users.map((r) => ({ id: r.id, type: "user" as const, targetId: r.targetKind === "work_sample" ? r.workSample?.id ?? null : r.reportedUserId, targetKind: r.targetKind, content: null, workSample: r.workSample, status: r.status, reason: r.reason, details: r.details, createdAt: r.createdAt.toISOString(), reporter: r.reporter, targetUser: r.reportedUser })),
     ...communities.map((r) => ({ id: r.id, type: "community" as const, targetId: r.postId ?? r.commentId ?? r.communityId, targetKind: r.commentId ? "community_comment" : r.postId ? "community_post" : "community", content: r.comment?.content ?? r.post?.content ?? r.contentSnapshot, community: r.community, targetAuthor: r.comment?.author ?? r.post?.author ?? null, status: r.status, reason: r.reason, details: r.details, createdAt: r.createdAt.toISOString(), reporter: r.reporter })),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const total = postTotal + userTotal + communityTotal;
@@ -105,11 +105,13 @@ export async function listReports(page: number, status: ReportStatus | "all") {
 export async function resolveReport(actorId: string, type: "user" | "post" | "community", reportId: string, input: { action: "review" | "dismiss" | "remove"; reason: string }) {
   await prisma.$transaction(async (tx) => {
     if (type === "user") {
-      const report = await tx.userReport.findUnique({ where: { id: reportId }, select: { id: true, reportedUserId: true } });
+      const report = await tx.userReport.findUnique({ where: { id: reportId }, select: { id: true, reportedUserId: true, workSampleId: true } });
       if (!report) throw new AppError(404, "REPORT_NOT_FOUND", "Report not found.");
+      if (input.action === "remove" && !report.workSampleId) throw new AppError(400, "CONTENT_NOT_FOUND", "This report has no removable work sample target.");
+      if (input.action === "remove" && report.workSampleId) await tx.portfolioProject.deleteMany({ where: { id: report.workSampleId } });
       const status = input.action === "dismiss" ? "dismissed" : input.action === "remove" ? "actioned" : "reviewed";
       await tx.userReport.update({ where: { id: reportId }, data: { status, resolvedById: actorId, resolvedAt: new Date() } });
-      await tx.adminAction.create({ data: { actorId, targetUserId: report.reportedUserId, targetType: "user_report", targetId: reportId, action: input.action, reason: input.reason } });
+      await tx.adminAction.create({ data: { actorId, targetUserId: report.reportedUserId, targetType: report.workSampleId ? "work_sample" : "user_report", targetId: report.workSampleId ?? reportId, action: input.action, reason: input.reason } });
       return;
     }
     if (type === "post") {

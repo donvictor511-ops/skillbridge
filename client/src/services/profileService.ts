@@ -87,6 +87,14 @@ export async function reportProfileUser(
   await apiClient.post(`/profiles/${encodeURIComponent(userId)}/report`, input);
 }
 
+export async function reportWorkSample(
+  userId: string,
+  workId: string,
+  input: { reason: "stolen_work" | "misleading_claim" | "confidential_content" | "other"; details?: string },
+): Promise<void> {
+  await apiClient.post(`/profiles/${encodeURIComponent(userId)}/work/${encodeURIComponent(workId)}/reports`, input);
+}
+
 // Upload a profile picture or cover image to Cloudinary through our backend.
 export async function uploadProfileImage(
   imageType: ProfileImageType,

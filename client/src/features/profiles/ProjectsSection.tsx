@@ -9,6 +9,7 @@ import { isSafeHttpsUrl } from "../../lib/url";
 import type { ProfileProject, WorkSampleType } from "../../types/profile";
 import { useCurrentUser } from "../auth/authQueries";
 import { EmptySectionNote, ProfileSection } from "./ProfileSection";
+import { WorkSampleReportButton } from "./WorkSampleReportButton";
 
 interface ProjectImageProps {
   src: string | null;
@@ -210,6 +211,7 @@ export function ProjectsSection({
           {selectedProject.projectUrl ? <ExternalLink href={selectedProject.projectUrl}>Open work link</ExternalLink> : null}
           {selectedProject.repositoryUrl ? <ExternalLink href={selectedProject.repositoryUrl}>Open repository or source</ExternalLink> : null}
           {canShare && selectedProject.visibility !== "private" ? <div className="flex flex-wrap gap-2 border-t border-line pt-3"><button type="button" onClick={() => void copyWorkLink(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><Copy className="h-4 w-4" aria-hidden="true" />Copy link</button>{currentUser.data?.onboardedAt ? <><button type="button" onClick={() => shareWorkInFeed(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><Share2 className="h-4 w-4" aria-hidden="true" />Share to feed</button><button type="button" onClick={() => shareWorkInMessage(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><MessageCircle className="h-4 w-4" aria-hidden="true" />Share in a message</button></> : null}</div> : null}
+          {!isOwner && currentUser.data?.onboardedAt && selectedProject.visibility !== "private" ? <div className="border-t border-line pt-2"><WorkSampleReportButton userId={profileUserId} workId={selectedProject.id} title={selectedProject.title} /></div> : null}
           {shareNotice ? <p role="status" className="text-sm text-success">{shareNotice}</p> : null}
           {selectedProject.visibility === "private" || !canShare ? <p className="text-sm text-muted">This work is private and cannot be shared with other people.</p> : null}
           <p className="border-t border-line pt-3 text-xs leading-5 text-muted">This sample was added by the profile owner. A link or image does not independently verify ownership or contribution.</p>
