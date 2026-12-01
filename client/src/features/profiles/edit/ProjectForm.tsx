@@ -12,7 +12,7 @@ import { toFieldErrors } from "../../../lib/zodErrors";
 import type { ProfileProject, ProfileSkill } from "../../../types/profile";
 import type { ProjectInput } from "../../../types/portfolioEdit";
 import { uploadWorkPreviewImage } from "../../../services/portfolioEditService";
-import { MAX_PROJECT_SKILLS, projectFormSchema, workSampleTypeOptions } from "./portfolioSchemas";
+import { MAX_PROJECT_SKILLS, projectFormSchema, workSampleLinkLabels, workSampleTypeOptions } from "./portfolioSchemas";
 import type { ProjectFormValues } from "./portfolioSchemas";
 import { useCreateProject, useReplaceProject } from "./portfolioMutations";
 
@@ -156,6 +156,7 @@ export function ProjectForm({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const isSaving = createMutation.isPending || replaceMutation.isPending;
+  const linkLabels = workSampleLinkLabels[values.workType];
 
   const trimmedImageUrl = values.imageUrl.trim();
   const canPreview = isSafeHttpsUrl(trimmedImageUrl);
@@ -280,17 +281,17 @@ export function ProjectForm({
 
       <Input
         id="proj-projectUrl"
-        label="Work, publication, or demo link (optional)"
+        label={linkLabels.workLabel}
         type="url"
         inputMode="url"
         autoComplete="off"
-        hint="A public link to the work, publication, or demo. Use https://"
+        hint={linkLabels.workHint}
         value={values.projectUrl}
         onChange={(event) => change({ projectUrl: event.target.value })}
         error={errors.projectUrl}
       />
 
-      <Input id="proj-repositoryUrl" label="Repository or source link (optional)" type="url" inputMode="url" autoComplete="off" hint="Use https://. Only add a link you are allowed to share." value={values.repositoryUrl} onChange={(event) => change({ repositoryUrl: event.target.value })} error={errors.repositoryUrl} />
+      <Input id="proj-repositoryUrl" label={linkLabels.sourceLabel} type="url" inputMode="url" autoComplete="off" hint={linkLabels.sourceHint} value={values.repositoryUrl} onChange={(event) => change({ repositoryUrl: event.target.value })} error={errors.repositoryUrl} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Select label="Who can see this work?" value={values.visibility} onChange={(event) => change({ visibility: event.target.value as ProjectFormValues["visibility"] })}>

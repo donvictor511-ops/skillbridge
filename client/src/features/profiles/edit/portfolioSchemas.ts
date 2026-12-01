@@ -20,6 +20,74 @@ export const workSampleTypeOptions: { value: WorkSampleType; label: string }[] =
   { value: "other", label: "Other work" },
 ];
 
+export const workSampleLinkLabels: Record<WorkSampleType, {
+  workLabel: string;
+  workHint: string;
+  sourceLabel: string;
+  sourceHint: string;
+}> = {
+  project: {
+    workLabel: "Live website or demo link (optional)",
+    workHint: "Add the deployed site visitors can open. Use https://",
+    sourceLabel: "Code repository link (optional)",
+    sourceHint: "Add GitHub, GitLab, or another source code link. Use https://",
+  },
+  design: {
+    workLabel: "Portfolio or design preview link (optional)",
+    workHint: "Link to the design or portfolio page. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Only share source material you have permission to publish.",
+  },
+  writing: {
+    workLabel: "Article or publication link (optional)",
+    workHint: "Link to the published writing. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Add an approved reference or supporting source. Use https://",
+  },
+  marketing_campaign: {
+    workLabel: "Campaign or case study link (optional)",
+    workHint: "Link to a public campaign or case study. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Only share campaign materials you have permission to publish.",
+  },
+  product: {
+    workLabel: "Product page or demo link (optional)",
+    workHint: "Link to the product page visitors can open. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Add a public product reference or supporting source. Use https://",
+  },
+  service: {
+    workLabel: "Service page or example link (optional)",
+    workHint: "Link to the service page or a public example. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Only share source material you have permission to publish.",
+  },
+  video_media: {
+    workLabel: "Video or media sample link (optional)",
+    workHint: "Link to a public video or media sample. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Add an approved credit or supporting source. Use https://",
+  },
+  case_study: {
+    workLabel: "Case study link (optional)",
+    workHint: "Link to the full case study. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Only share source material you have permission to publish.",
+  },
+  achievement: {
+    workLabel: "Public reference link (optional)",
+    workHint: "Link to a public reference for this achievement. A link alone does not verify it.",
+    sourceLabel: "Supporting source link (optional)",
+    sourceHint: "Add an approved source or reference. Use https://",
+  },
+  other: {
+    workLabel: "Related work link (optional)",
+    workHint: "Link to a public page about this work. Use https://",
+    sourceLabel: "Source or supporting link (optional)",
+    sourceHint: "Only share source material you have permission to publish.",
+  },
+};
+
 function optionalHttpsUrl(label: string) {
   return z
     .string()

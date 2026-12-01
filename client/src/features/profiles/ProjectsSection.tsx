@@ -61,6 +61,19 @@ const workTypeLabels: Record<WorkSampleType, string> = {
   other: "Other work",
 };
 
+const workLinkActionLabels: Record<WorkSampleType, string> = {
+  project: "Visit website or demo",
+  design: "View design sample",
+  writing: "Read publication",
+  marketing_campaign: "View campaign",
+  product: "View product page",
+  service: "View service example",
+  video_media: "Open media sample",
+  case_study: "Read case study",
+  achievement: "Open public reference",
+  other: "Open work link",
+};
+
 function formatWorkDate(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -183,7 +196,7 @@ export function ProjectsSection({
                   {project.projectUrl ? (
                     <div className="mt-4 text-sm">
                       <ExternalLink href={project.projectUrl}>
-                        Open work link
+                        {workLinkActionLabels[project.workType]}
                       </ExternalLink>
                     </div>
                   ) : null}
@@ -208,8 +221,8 @@ export function ProjectsSection({
           <p className="whitespace-pre-line break-words text-sm leading-6 text-ink">{selectedProject.description}</p>
           {selectedProject.outcome ? <div><h3 className="text-sm font-semibold text-navy">Results or outcomes</h3><p className="mt-1 whitespace-pre-line text-sm leading-6 text-ink">{selectedProject.outcome}</p></div> : null}
           {selectedProject.skills.length ? <div><h3 className="text-sm font-semibold text-navy">Skills used</h3><ul className="mt-2 flex flex-wrap gap-2">{selectedProject.skills.map((skill) => <li key={skill.id}><Badge tone="brand">{skill.name}</Badge></li>)}</ul></div> : null}
-          {selectedProject.projectUrl ? <ExternalLink href={selectedProject.projectUrl}>Open work link</ExternalLink> : null}
-          {selectedProject.repositoryUrl ? <ExternalLink href={selectedProject.repositoryUrl}>Open repository or source</ExternalLink> : null}
+          {selectedProject.projectUrl ? <ExternalLink href={selectedProject.projectUrl}>{workLinkActionLabels[selectedProject.workType]}</ExternalLink> : null}
+          {selectedProject.repositoryUrl ? <ExternalLink href={selectedProject.repositoryUrl}>{selectedProject.workType === "project" ? "Open code repository" : "Open source or supporting link"}</ExternalLink> : null}
           {canShare && selectedProject.visibility !== "private" ? <div className="flex flex-wrap gap-2 border-t border-line pt-3"><button type="button" onClick={() => void copyWorkLink(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><Copy className="h-4 w-4" aria-hidden="true" />Copy link</button>{currentUser.data?.onboardedAt ? <><button type="button" onClick={() => shareWorkInFeed(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><Share2 className="h-4 w-4" aria-hidden="true" />Share to feed</button><button type="button" onClick={() => shareWorkInMessage(selectedProject)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink hover:bg-page"><MessageCircle className="h-4 w-4" aria-hidden="true" />Share in a message</button></> : null}</div> : null}
           {!isOwner && currentUser.data?.onboardedAt && selectedProject.visibility !== "private" ? <div className="border-t border-line pt-2"><WorkSampleReportButton userId={profileUserId} workId={selectedProject.id} title={selectedProject.title} /></div> : null}
           {shareNotice ? <p role="status" className="text-sm text-success">{shareNotice}</p> : null}
