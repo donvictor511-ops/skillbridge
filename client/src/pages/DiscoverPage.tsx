@@ -23,14 +23,17 @@ import {
 } from "../features/connections/connectionsQueries";
 import type { DiscoverFilters } from "../types/discover";
 import type { Capability } from "../types/onboarding";
+import type { AvailabilityStatus } from "../types/profile";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { LoadMoreButton } from "../components/ui/LoadMoreButton";
+import { availabilityOptions, getAvailabilityOption } from "../features/profiles/availability";
 
 interface DiscoverDraft {
   search: string;
   skill: string;
   location: string;
   accountType: string;
+  availabilityStatus: string;
   networkStatus: string;
   workSamplesAvailable: boolean;
   sortBy: "recommended" | "recent";
@@ -42,6 +45,7 @@ function draftFromParams(params: URLSearchParams): DiscoverDraft {
     skill: params.get("skill") ?? "",
     location: params.get("location") ?? "",
     accountType: params.get("accountType") ?? "",
+    availabilityStatus: params.get("availabilityStatus") ?? "",
     networkStatus: params.get("networkStatus") ?? "",
     workSamplesAvailable: params.get("workSamplesAvailable") === "true",
     sortBy: params.get("sortBy") === "recent" ? "recent" : "recommended",
@@ -67,6 +71,7 @@ export default function DiscoverPage(): ReactElement {
     location: searchParams.get("location") || undefined,
     accountType:
       (searchParams.get("accountType") as Capability | null) ?? undefined,
+    availabilityStatus: (searchParams.get("availabilityStatus") as AvailabilityStatus | null) ?? undefined,
     networkStatus: (searchParams.get("networkStatus") as DiscoverFilters["networkStatus"] | null) ?? undefined,
     workSamplesAvailable: searchParams.get("workSamplesAvailable") === "true" || undefined,
     sortBy: searchParams.get("sortBy") === "recent" ? "recent" : "recommended",
@@ -98,6 +103,7 @@ export default function DiscoverPage(): ReactElement {
     if (draft.skill.trim()) nextParams.set("skill", draft.skill.trim());
     if (draft.location.trim()) nextParams.set("location", draft.location.trim());
     if (draft.accountType) nextParams.set("accountType", draft.accountType);
+    if (draft.availabilityStatus) nextParams.set("availabilityStatus", draft.availabilityStatus);
     if (draft.networkStatus) nextParams.set("networkStatus", draft.networkStatus);
     if (draft.workSamplesAvailable) nextParams.set("workSamplesAvailable", "true");
     nextParams.set("sortBy", draft.sortBy);
@@ -166,6 +172,17 @@ export default function DiscoverPage(): ReactElement {
                 <option value="">All account types</option>
                 <option value="professional">Professional</option>
                 <option value="client">Client or business</option>
+              </Select>
+
+              <Select
+                label="Availability"
+                value={draft.availabilityStatus}
+                onChange={(event) => updateDraft("availabilityStatus", event.target.value)}
+              >
+                <option value="">Any availability</option>
+                {availabilityOptions.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
               </Select>
 
               <Select label="Network status" value={draft.networkStatus} onChange={(event) => updateDraft("networkStatus", event.target.value)}>
@@ -318,6 +335,9 @@ export default function DiscoverPage(): ReactElement {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {profiles.map((person) => {
               const connection = connectionByUserId.get(person.userId);
+              const availability = person.availabilityStatus
+                ? getAvailabilityOption(person.availabilityStatus)
+                : null;
 
               return (
                 <Card key={person.userId}>
@@ -353,6 +373,8 @@ export default function DiscoverPage(): ReactElement {
                       </Badge>
                     ))}
                   </div>
+
+                  {availability ? <div className="mt-3"><Badge tone={availability.tone}>{availability.label}</Badge></div> : null}
 
                   {person.workSampleCount ? <div className="mt-4 rounded-xl bg-brand/5 p-3"><p className="flex items-center gap-2 text-xs font-semibold text-brand"><FolderOpen className="h-4 w-4" aria-hidden="true" />{person.workSampleCount} visible work {person.workSampleCount === 1 ? "sample" : "samples"}</p>{person.featuredWork ? <p className="mt-1 line-clamp-1 text-sm font-medium text-ink">Featured: {person.featuredWork.title}</p> : null}</div> : <p className="mt-4 text-xs text-muted">Work samples not added yet</p>}
 

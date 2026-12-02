@@ -6,6 +6,7 @@ import { Avatar, Badge, Card } from "../../components/ui";
 import { isSafeHttpsUrl } from "../../lib/url";
 import type { PublicProfile } from "../../types/profile";
 import { capabilityOptions } from "../onboarding/onboardingOptions";
+import { getAvailabilityOption } from "./availability";
 import { ProfileActionsMenu } from "./ProfileActionsMenu";
 import { ProfileFollowListDialog } from "./ProfileFollowListDialog";
 
@@ -49,6 +50,9 @@ export function ProfileHeader({ profile }: ProfileHeaderProps): ReactElement {
     profile.avatarUrl !== null && isSafeHttpsUrl(profile.avatarUrl)
       ? profile.avatarUrl
       : null;
+  const availability = profile.availabilityStatus
+    ? getAvailabilityOption(profile.availabilityStatus)
+    : null;
 
   useEffect(() => {
     if (!isAvatarOpen) return;
@@ -89,6 +93,8 @@ export function ProfileHeader({ profile }: ProfileHeaderProps): ReactElement {
             {profile.headline}
           </p>
         ) : null}
+
+        {availability ? <div className="mt-3"><Badge tone={availability.tone}>{availability.label}</Badge></div> : null}
 
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
           {profile.location ? (

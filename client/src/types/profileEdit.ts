@@ -1,4 +1,4 @@
-import type { ProfileVisibility } from "./profile";
+import type { AvailabilityStatus, ProfileVisibility } from "./profile";
 
 // What we send when saving. They match the API.
 
@@ -7,6 +7,7 @@ export interface ProfilePatch {
   displayName?: string;
   headline?: string | null;
   location?: string | null;
+  availabilityStatus?: AvailabilityStatus | null;
   bio?: string | null;
   avatarUrl?: string | null;
   coverUrl?: string | null;

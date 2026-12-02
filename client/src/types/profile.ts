@@ -1,6 +1,7 @@
 import type { Capability } from "./onboarding";
 
 export type ProfileVisibility = "public" | "members" | "private";
+export type AvailabilityStatus = "available" | "selectively_available" | "not_available";
 export type WorkSampleType = "project" | "design" | "writing" | "marketing_campaign" | "product" | "service" | "video_media" | "case_study" | "achievement" | "other";
 
 export interface ProfileSkill {
@@ -73,6 +74,7 @@ export interface PublicProfile {
   displayName: string;
   headline: string | null;
   location: string | null;
+  availabilityStatus: AvailabilityStatus | null;
   bio: string | null;
   avatarUrl: string | null;
   coverUrl: string | null;

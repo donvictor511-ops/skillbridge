@@ -24,6 +24,12 @@ enum ProfileVisibility {
   @@map("profile_visibility")
 }
 
+enum AvailabilityStatus {
+  available
+  selectively_available
+  not_available
+}
+
 enum WorkSampleType {
   project
   design
@@ -644,6 +650,7 @@ model Profile {
   displayName      String             @map("display_name")
   headline         String?
   location         String?
+  availabilityStatus AvailabilityStatus? @map("availability_status")
   bio              String?            @db.VarChar(2000)
   avatarUrl        String?            @map("avatar_url") @db.VarChar(2048)
   coverUrl         String?            @map("cover_url") @db.VarChar(2048)
@@ -659,6 +666,7 @@ model Profile {
   educationEntries EducationEntry[]
   projects         PortfolioProject[]
 
+  @@index([visibility, availabilityStatus, updatedAt])
   @@map("profiles")
 }
 

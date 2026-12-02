@@ -1,5 +1,7 @@
 export const VISIBILITIES = ["public", "members", "private"] as const;
 export type ProfileVisibility = (typeof VISIBILITIES)[number];
+export const AVAILABILITY_STATUSES = ["available", "selectively_available", "not_available"] as const;
+export type AvailabilityStatus = (typeof AVAILABILITY_STATUSES)[number];
 
 export const MAX_DISPLAY_NAME = 80;
 export const MAX_HEADLINE = 120;

@@ -1,4 +1,5 @@
 import type { Capability } from "./onboarding";
+import type { AvailabilityStatus } from "./profile";
 
 export interface DiscoverSkill {
   id: string;
@@ -10,6 +11,7 @@ export interface DiscoverProfile {
   displayName: string;
   headline: string | null;
   location: string | null;
+  availabilityStatus?: AvailabilityStatus | null;
   avatarUrl: string | null;
   accountTypes: Capability[];
   skills: DiscoverSkill[];
@@ -44,6 +46,7 @@ export interface DiscoverFilters {
   skill?: string;
   location?: string;
   accountType?: Capability;
+  availabilityStatus?: AvailabilityStatus;
   networkStatus?: "not_connected" | "connected" | "pending";
   workSamplesAvailable?: boolean;
   sortBy?: "recommended" | "recent";

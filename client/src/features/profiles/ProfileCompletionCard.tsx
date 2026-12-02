@@ -23,6 +23,7 @@ export function ProfileCompletionCard({ profile }: ProfileCompletionCardProps): 
     { label: "Add work experience", complete: profile.experiences.length > 0, weight: 10, section: "experience" },
     { label: "Add education or training", complete: profile.education.length > 0, weight: 5, section: "education" },
     { label: "Add your location", complete: Boolean(profile.location?.trim()), weight: 5, section: "basics" },
+    { label: "Set your availability", complete: profile.availabilityStatus !== null, weight: 5, section: "basics" },
     { label: "Add a relevant work or business link", complete: profile.projects.some((project) => Boolean(project.projectUrl)) || Boolean(profile.business?.websiteUrl), weight: 4, section: "projects" },
   ];
   const totalWeight = criteria.reduce((sum, item) => sum + item.weight, 0);

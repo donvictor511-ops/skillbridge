@@ -1,5 +1,5 @@
 import type { Capability } from "../onboarding/onboarding.options";
-import type { ProfileVisibility, WorkSampleType } from "./profile.options";
+import type { AvailabilityStatus, ProfileVisibility, WorkSampleType } from "./profile.options";
 
 // These types describe EXACTLY what the API sends. A field that is not listed
 // here cannot be sent by accident.
@@ -76,6 +76,7 @@ export interface PublicProfile {
   displayName: string;
   headline: string | null;
   location: string | null;
+  availabilityStatus: AvailabilityStatus | null;
   bio: string | null;
   avatarUrl: string | null;
   coverUrl: string | null;

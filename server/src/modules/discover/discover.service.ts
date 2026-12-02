@@ -47,6 +47,7 @@ function discoverProfileSelect(
     displayName: true,
     headline: true,
     location: true,
+    availabilityStatus: true,
     avatarUrl: true,
     user: {
       select: {
@@ -74,7 +75,7 @@ function discoverProfileSelect(
 }
 
 export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
-  const { search, skill, location, accountType, networkStatus, workSamplesAvailable, sortBy, page, limit } = query;
+  const { search, skill, location, accountType, availabilityStatus, networkStatus, workSamplesAvailable, sortBy, page, limit } = query;
 
   // Explicitly type all filters so Prisma's QueryMode is preserved.
   const filters: Prisma.ProfileWhereInput[] = [];
@@ -165,6 +166,7 @@ export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
   const where: Prisma.ProfileWhereInput = {
     userId: { not: viewerId },
     visibility: { in: ["public", "members"] },
+    ...(availabilityStatus ? { availabilityStatus } : {}),
 
     user: {
       is: {
@@ -304,6 +306,7 @@ export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
       displayName: profile.displayName,
       headline: profile.headline,
       location: profile.location,
+      availabilityStatus: profile.availabilityStatus,
       avatarUrl: profile.avatarUrl,
       accountTypes: profile.user.capabilities,
       skills: profile.user.skills.map(({ skill }) => skill),
@@ -323,6 +326,7 @@ export async function recommendProfiles(viewerId: string) {
   const viewer = await prisma.profile.findUnique({
     where: { userId: viewerId },
     select: {
+      availabilityStatus: true,
       location: true,
       interests: true,
       goals: true,
@@ -348,7 +352,7 @@ export async function recommendProfiles(viewerId: string) {
     },
       orderBy: [{ updatedAt: "desc" }, { displayName: "asc" }], take: 120,
     select: {
-      userId: true, displayName: true, headline: true, location: true, avatarUrl: true,
+      userId: true, displayName: true, headline: true, location: true, availabilityStatus: true, avatarUrl: true,
       interests: true, goals: true,
       user: { select: { capabilities: true, skills: { select: { skill: { select: { id: true, name: true } } } } } },
       _count: { select: { projects: { where: { visibility: { in: ["public", "members"] } } } } },
@@ -377,7 +381,7 @@ export async function recommendProfiles(viewerId: string) {
     ];
     return {
       userId: profile.userId, displayName: profile.displayName, headline: profile.headline,
-      location: profile.location, avatarUrl: profile.avatarUrl, accountTypes: profile.user.capabilities,
+      location: profile.location, availabilityStatus: profile.availabilityStatus, avatarUrl: profile.avatarUrl, accountTypes: profile.user.capabilities,
       skills: profile.user.skills.map(({ skill }) => skill), sharedSkills, mutualConnectionCount, reasons, score,
       workSampleCount,
       featuredWork: profile.projects[0] ?? null,

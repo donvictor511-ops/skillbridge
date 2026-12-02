@@ -32,6 +32,7 @@ export const basicsFormSchema = z.object({
   avatarUrl: optionalHttpsUrl("Photo link"),
   coverUrl: optionalHttpsUrl("Cover image link"),
   visibility: z.enum(["public", "members", "private"]),
+  availabilityStatus: z.enum(["available", "selectively_available", "not_available"]).or(z.literal("")),
   interests: z
     .array(z.string())
     .max(MAX_INTERESTS, `Choose at most ${MAX_INTERESTS} interests.`),

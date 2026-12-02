@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { planDiscoveryPageSlots } from "./discover.ranking";
+import { discoverQuerySchema } from "./discover.schema";
+
+test("discovery accepts a supported availability filter", () => {
+  assert.equal(discoverQuerySchema.safeParse({ availabilityStatus: "available" }).success, true);
+  assert.equal(discoverQuerySchema.safeParse({ availabilityStatus: "maybe" }).success, false);
+});
 
 test("recommended discovery rotates one no-work profile per twelve results", () => {
   const firstPage = planDiscoveryPageSlots({ page: 1, limit: 12, total: 200, primaryTotal: 100, noWorkTotal: 100 });

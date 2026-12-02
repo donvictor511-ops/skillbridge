@@ -7,7 +7,7 @@ import { getApiErrorInfo } from "../../../lib/apiError";
 import { toTopLevelErrors } from "../../../lib/fieldErrors";
 import { focusFirstInvalidField } from "../../../lib/forms";
 import { toFieldErrors } from "../../../lib/zodErrors";
-import type { OwnerProfile, ProfileVisibility } from "../../../types/profile";
+import type { AvailabilityStatus, OwnerProfile, ProfileVisibility } from "../../../types/profile";
 import type { ProfilePatch } from "../../../types/profileEdit";
 import { uploadProfileImage } from "../../../services/profileService";
 import type { ProfileImageType } from "../../../services/profileService";
@@ -17,6 +17,7 @@ import {
   interestOptions,
 } from "../../onboarding/onboardingOptions";
 import { ProfileSection } from "../ProfileSection";
+import { availabilityOptions, isAvailabilityStatus } from "../availability";
 import { basicsFormSchema } from "./editSchemas";
 import { useUpdateProfile } from "./profileEditMutations";
 import { SaveBar } from "./SaveBar";
@@ -26,6 +27,7 @@ interface BasicsValues {
   displayName: string;
   headline: string;
   location: string;
+  availabilityStatus: AvailabilityStatus | "";
   bio: string;
   avatarUrl: string;
   coverUrl: string;
@@ -38,6 +40,7 @@ const FIELD_ORDER = [
   "displayName",
   "headline",
   "location",
+  "availabilityStatus",
   "bio",
   "avatarUrl",
   "coverUrl",
@@ -55,6 +58,7 @@ function toValues(profile: OwnerProfile): BasicsValues {
     displayName: profile.displayName,
     headline: profile.headline ?? "",
     location: profile.location ?? "",
+    availabilityStatus: profile.availabilityStatus ?? "",
     bio: profile.bio ?? "",
     avatarUrl: profile.avatarUrl ?? "",
     coverUrl: profile.coverUrl ?? "",
@@ -84,6 +88,10 @@ function buildPatch(saved: BasicsValues, draft: BasicsValues): ProfilePatch {
   const location = draft.location.trim();
   if (location !== saved.location.trim()) {
     patch.location = location === "" ? null : location;
+  }
+
+  if (draft.availabilityStatus !== saved.availabilityStatus) {
+    patch.availabilityStatus = draft.availabilityStatus || null;
   }
 
   const bio = draft.bio.trim();
@@ -326,6 +334,9 @@ export function BasicsForm({ profile }: BasicsFormProps): ReactElement {
   const visibilityHint =
     visibilityOptions.find((option) => option.value === values.visibility)
       ?.hint ?? "";
+  const availabilityHint = values.availabilityStatus
+    ? "This status appears on your profile and can be used in Discover filters."
+    : "Choose whether you are looking for opportunities. Leave blank to keep this off your profile.";
 
   function renderImageStatus(imageType: ProfileImageType): ReactElement {
     const fileName = selectedFileNames[imageType];
@@ -423,6 +434,25 @@ export function BasicsForm({ profile }: BasicsFormProps): ReactElement {
           onChange={(event) => change({ location: event.target.value })}
           error={errors.location}
         />
+
+              <Select
+                id="basics-availabilityStatus"
+                label="Availability"
+                hint={availabilityHint}
+                value={values.availabilityStatus}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (next === "" || isAvailabilityStatus(next)) {
+                    change({ availabilityStatus: next });
+                  }
+                }}
+                error={errors.availabilityStatus}
+              >
+                <option value="">Not shared</option>
+                {availabilityOptions.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </Select>
 
         <Textarea
           id="basics-bio"
