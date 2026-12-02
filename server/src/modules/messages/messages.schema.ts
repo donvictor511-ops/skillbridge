@@ -34,10 +34,11 @@ export const messageSearchQuerySchema = z.object({ q: z.string().trim().min(2).m
 
 export const createMessageSchema = z.object({
   content: z.string().trim().max(5000).default(""),
+  workSampleId: uuidSchema.nullable().optional(),
   mediaUrl: z.url().refine((value) => value.startsWith("https://"), "Media must use HTTPS.").optional(),
   mediaType: z.enum(["image", "video", "audio"]).optional(),
   replyToMessageId: uuidSchema.optional(),
-}).refine((value) => Boolean(value.content || value.mediaUrl), "Write a message or attach a file.").refine((value) => Boolean(value.mediaUrl) === Boolean(value.mediaType), "Media type and file must be provided together.");
+}).refine((value) => Boolean(value.content || value.workSampleId || value.mediaUrl), "Write a message or attach a file.").refine((value) => Boolean(value.mediaUrl) === Boolean(value.mediaType), "Media type and file must be provided together.");
 export const updateMessageSchema = z.object({ content: z.string().trim().min(1).max(5000) });
 
 export const deleteMessageSchema = z.object({

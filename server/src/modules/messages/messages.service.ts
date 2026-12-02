@@ -23,6 +23,16 @@ const profileSelect = {
   },
 } satisfies Prisma.UserSelect;
 
+const messageWorkSampleSelect = {
+  id: true,
+  title: true,
+  description: true,
+  workType: true,
+  imageUrl: true,
+  visibility: true,
+  profile: { select: { userId: true, displayName: true, visibility: true } },
+} satisfies Prisma.PortfolioProjectSelect;
+
 const latestMessageSelect = {
   id: true,
   conversationId: true,
@@ -35,6 +45,7 @@ const latestMessageSelect = {
   mediaUrl: true,
   mediaType: true,
   editedAt: true,
+  workSampleId: true,
 } satisfies Prisma.MessageSelect;
 
 const conversationInclude = {
@@ -70,7 +81,8 @@ const messageSelect = {
   mediaUrl: true,
   mediaType: true,
   editedAt: true,
-  replyTo: { select: { id: true, content: true, mediaType: true, deletedAt: true, sender: { select: profileSelect } } },
+  workSample: { select: messageWorkSampleSelect },
+  replyTo: { select: { id: true, content: true, mediaType: true, deletedAt: true, workSample: { select: messageWorkSampleSelect }, sender: { select: profileSelect } } },
   reactions: { select: { userId: true, emoji: true } },
   sender: { select: profileSelect },
 } satisfies Prisma.MessageSelect;
@@ -104,12 +116,24 @@ function messagePreview(content: string, deletedAt: Date | null, mediaType: stri
   return mediaType === "audio" ? "Voice message" : mediaType === "video" ? "Video" : mediaType === "image" ? "Photo" : "";
 }
 
-function conversationMessagePreview(content: string, deletedAt: Date | null, mediaType: string | null): string {
+function conversationMessagePreview(content: string, deletedAt: Date | null, mediaType: string | null, hasWorkSample = false): string {
   if (deletedAt) return "This message was deleted.";
   if (mediaType === "audio") return "Voice message";
   if (mediaType === "image") return content ? `${content} · Sent a photo` : "Sent a photo";
   if (mediaType === "video") return content ? `${content} · Sent a video` : "Sent a video";
-  return content;
+  return content || (hasWorkSample ? "Shared a work sample" : "");
+}
+
+function formatWorkSample(sample: MessageRow["workSample"], deletedAt: Date | null) {
+  if (!sample || deletedAt || sample.visibility === "private" || sample.profile.visibility === "private") return null;
+  return {
+    id: sample.id,
+    title: sample.title,
+    description: sample.description,
+    workType: sample.workType,
+    imageUrl: sample.imageUrl,
+    owner: { userId: sample.profile.userId, displayName: sample.profile.displayName },
+  };
 }
 
 function formatMessage(row: MessageRow, otherLastReadAt: Date | null, viewerId: string) {
@@ -120,6 +144,7 @@ function formatMessage(row: MessageRow, otherLastReadAt: Date | null, viewerId: 
     current.reactedByMe ||= reaction.userId === viewerId;
     reactionCounts.set(reaction.emoji, current);
   }
+  const workSample = formatWorkSample(row.workSample, row.deletedAt);
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -128,12 +153,14 @@ function formatMessage(row: MessageRow, otherLastReadAt: Date | null, viewerId: 
     isDeleted: row.deletedAt !== null,
     mediaUrl: row.mediaUrl,
     mediaType: row.mediaType,
+    workSample,
     editedAt: row.editedAt?.toISOString() ?? null,
     replyTo: row.replyTo ? {
       id: row.replyTo.id,
       content: row.replyTo.deletedAt ? "Message deleted" : messagePreview(row.replyTo.content, null, row.replyTo.mediaType),
       senderName: row.replyTo.sender.profile?.displayName ?? "SkillBridge member",
       mediaType: row.replyTo.mediaType,
+      workSampleTitle: formatWorkSample(row.replyTo.workSample, row.replyTo.deletedAt)?.title ?? null,
     } : null,
     reactions: [...reactionCounts.values()],
     createdAt: row.createdAt.toISOString(),
@@ -210,13 +237,27 @@ async function formatConversation(row: ConversationRow, viewerId: string) {
       ? {
           id: lastMessage.id,
           senderId: lastMessage.senderId,
-          content: hiddenForViewer ? "Message deleted for you." : conversationMessagePreview(lastMessage.content, lastMessage.deletedAt, lastMessage.mediaType),
+          content: hiddenForViewer ? "Message deleted for you." : conversationMessagePreview(lastMessage.content, lastMessage.deletedAt, lastMessage.mediaType, Boolean(lastMessage.workSampleId)),
           isDeleted: lastMessage.deletedAt !== null,
           createdAt: lastMessage.createdAt.toISOString(),
           isCall: false,
         }
       : null,
   };
+}
+
+async function ensureWorkSampleCanBeMessaged(senderId: string, workSampleId: string | null | undefined) {
+  if (!workSampleId) return;
+  const sample = await prisma.portfolioProject.findUnique({
+    where: { id: workSampleId },
+    select: { id: true, visibility: true, profile: { select: { userId: true, visibility: true } } },
+  });
+  if (!sample || sample.visibility === "private" || sample.profile.visibility === "private") {
+    throw new AppError(404, "WORK_SAMPLE_NOT_FOUND", "This work sample is not available to share.");
+  }
+  if (sample.profile.userId !== senderId && await usersHaveBlockedEachOther(senderId, sample.profile.userId)) {
+    throw new AppError(404, "WORK_SAMPLE_NOT_FOUND", "This work sample is not available to share.");
+  }
 }
 
 async function findConversationRow(
@@ -540,6 +581,7 @@ export async function sendMessage(
     const target = await prisma.message.findFirst({ where: { id: input.replyToMessageId, conversationId, deletedAt: null }, select: { id: true } });
     if (!target) throw new AppError(404, "MESSAGE_NOT_FOUND", "The message you are replying to is no longer available.");
   }
+  await ensureWorkSampleCanBeMessaged(senderId, input.workSampleId);
 
   const created = await prisma.$transaction(async (tx) => {
     const message = await tx.message.create({
@@ -549,6 +591,7 @@ export async function sendMessage(
         content: input.content,
         mediaUrl: input.mediaUrl,
         mediaType: input.mediaType,
+        workSampleId: input.workSampleId ?? null,
         replyToId: input.replyToMessageId,
       },
       select: messageSelect,
@@ -569,7 +612,7 @@ export async function sendMessage(
         recipientId,
         actorId: senderId,
         type: "message",
-        message: messageNotificationPreview(input.content, input.mediaType),
+        message: messageNotificationPreview(input.content, input.mediaType, Boolean(input.workSampleId)),
         resourceId: conversationId,
       },
     });
@@ -662,7 +705,7 @@ export async function deleteMessage(
       senderId: userId,
       deletedAt: null,
     },
-      data: { content: "", mediaUrl: null, mediaType: null, deletedAt, deletedForLowAt: null, deletedForHighAt: null },
+      data: { content: "", mediaUrl: null, mediaType: null, workSampleId: null, deletedAt, deletedForLowAt: null, deletedForHighAt: null },
   });
 
   if (result.count !== 1) {

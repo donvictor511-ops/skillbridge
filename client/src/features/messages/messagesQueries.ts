@@ -12,7 +12,7 @@ export function useUnreadMessages() { return useQuery({queryKey:messageKeys.unre
 export function useMessagingActions() { const qc=useQueryClient(); const refresh=()=>{void qc.invalidateQueries({queryKey:messageKeys.root});void qc.invalidateQueries({queryKey:["notifications"]});}; return {
   start:useMutation({mutationFn:service.createConversation,onSuccess:(c)=>{qc.setQueryData(messageKeys.detail(c.id),c);refresh();}}),
   send:useMutation({
-    mutationFn:({id,...input}:{id:string;content:string;mediaUrl?:string;mediaType?:"image"|"video"|"audio";replyToMessageId?:string})=>service.sendMessage(id,input),
+    mutationFn:({id,...input}:{id:string;content:string;mediaUrl?:string;mediaType?:"image"|"video"|"audio";replyToMessageId?:string;workSampleId?:string|null})=>service.sendMessage(id,input),
     onSuccess:(message,variables)=>{
       qc.setQueryData<InfiniteData<Page<MessageItem>>>(messageKeys.history(variables.id),(current)=>{
         if(!current?.pages.length || current.pages.some((page)=>page.data.some((item)=>item.id===message.id))) return current;
