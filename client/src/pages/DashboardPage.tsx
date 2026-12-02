@@ -22,7 +22,11 @@ import {
   getButtonClasses,
 } from "../components/ui";
 
-import { NEW_ACCOUNT_SESSION_KEY, useCurrentUser, useLogout } from "../features/auth/authQueries";
+import {
+  NEW_ACCOUNT_SESSION_KEY,
+  useCurrentUser,
+  useLogout,
+} from "../features/auth/authQueries";
 import { AccountAppealForm } from "../features/auth/AccountAppealForm";
 import { capabilityOptions } from "../features/onboarding/onboardingOptions";
 import { useMyProfile } from "../features/profiles/profileQueries";
@@ -36,7 +40,8 @@ export default function DashboardPage(): ReactElement {
 
   const [isNewAccount, setIsNewAccount] = useState(false);
   useEffect(() => {
-    const isNew = window.sessionStorage.getItem(NEW_ACCOUNT_SESSION_KEY) === "1";
+    const isNew =
+      window.sessionStorage.getItem(NEW_ACCOUNT_SESSION_KEY) === "1";
     if (isNew) {
       window.sessionStorage.removeItem(NEW_ACCOUNT_SESSION_KEY);
       setIsNewAccount(true);
@@ -49,7 +54,9 @@ export default function DashboardPage(): ReactElement {
   const logoutMutation = useLogout();
 
   const profile = profileQuery.data;
-  const availability = profile?.availabilityStatus ? getAvailabilityOption(profile.availabilityStatus) : null;
+  const availability = profile?.availabilityStatus
+    ? getAvailabilityOption(profile.availabilityStatus)
+    : null;
   const connections = connectionsQuery.data ?? [];
 
   const acceptedConnections = connections.filter(
@@ -104,7 +111,11 @@ export default function DashboardPage(): ReactElement {
 
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-navy sm:text-3xl">
               {isNewAccount ? "Welcome" : "Welcome back"}
-              {profile?.displayName ? `, ${profile.displayName}` : isNewAccount ? " to SkillBridge" : ""}
+              {profile?.displayName
+                ? `, ${profile.displayName}`
+                : isNewAccount
+                  ? " to SkillBridge"
+                  : ""}
             </h1>
 
             <p className="mt-2 text-sm text-muted">
@@ -165,11 +176,23 @@ export default function DashboardPage(): ReactElement {
           />
         )}
 
-        {user?.restrictedUntil && new Date(user.restrictedUntil) > new Date() ? (
+        {user?.restrictedUntil &&
+        new Date(user.restrictedUntil) > new Date() ? (
           <Card role="status" className="mb-6 border-warning/30">
-            <h2 className="font-semibold text-navy">Your account is temporarily restricted</h2>
-            <p className="mt-1 text-sm text-muted">You can use the account until {new Date(user.restrictedUntil).toLocaleString()}, but some actions are disabled.</p>
-            {user.restrictionReason ? <p className="mt-2 text-sm text-ink"><span className="font-semibold">Reason:</span> {user.restrictionReason}</p> : null}
+            <h2 className="font-semibold text-navy">
+              Your account is temporarily restricted
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              You can use the account until{" "}
+              {new Date(user.restrictedUntil).toLocaleString()}, but some
+              actions are disabled.
+            </p>
+            {user.restrictionReason ? (
+              <p className="mt-2 text-sm text-ink">
+                <span className="font-semibold">Reason:</span>{" "}
+                {user.restrictionReason}
+              </p>
+            ) : null}
             <AccountAppealForm defaultEmail={user.email} />
           </Card>
         ) : null}
@@ -177,8 +200,16 @@ export default function DashboardPage(): ReactElement {
         {profile && (
           <Card>
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-              <Link to={paths.myProfile} aria-label="View your profile" className="shrink-0 rounded-full">
-                <Avatar name={profile.displayName} src={profile.avatarUrl ?? undefined} size="xl" />
+              <Link
+                to={paths.myProfile}
+                aria-label="View your profile"
+                className="shrink-0 rounded-full"
+              >
+                <Avatar
+                  name={profile.displayName}
+                  src={profile.avatarUrl ?? undefined}
+                  size="xl"
+                />
               </Link>
 
               <div className="min-w-0 flex-1">
@@ -190,7 +221,9 @@ export default function DashboardPage(): ReactElement {
                   <Badge tone="brand">
                     {accountTypes || "SkillBridge member"}
                   </Badge>
-                  {availability ? <Badge tone={availability.tone}>{availability.label}</Badge> : null}
+                  {availability ? (
+                    <Badge tone={availability.tone}>{availability.label}</Badge>
+                  ) : null}
                 </div>
 
                 <p className="mt-1 text-sm text-muted">
@@ -206,11 +239,29 @@ export default function DashboardPage(): ReactElement {
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-                  <Link to={profile.projects.length ? `${paths.myProfile}#profile-work` : `${paths.editProfile}#projects`} className="rounded-full bg-page px-3 py-1.5 text-brand hover:bg-brand/10">
-                    {profile.projects.length ? `${profile.projects.length} work ${profile.projects.length === 1 ? "sample" : "samples"}` : "Add your first work sample"}
+                  <Link
+                    to={
+                      profile.projects.length
+                        ? `${paths.myProfile}?workId=${encodeURIComponent(profile.projects[0]!.id)}#profile-work`
+                        : `${paths.editProfile}#projects`
+                    }
+                    className="rounded-full bg-page px-3 py-1.5 text-brand hover:bg-brand/10"
+                  >
+                    {profile.projects.length
+                      ? `${profile.projects.length} work ${profile.projects.length === 1 ? "sample" : "samples"}`
+                      : "Add your first work sample"}
                   </Link>
-                  <Link to={profile.skills.length ? `${paths.myProfile}#profile-skills` : `${paths.editProfile}#skills`} className="rounded-full bg-page px-3 py-1.5 text-brand hover:bg-brand/10">
-                    {profile.skills.length ? `${profile.skills.length} ${profile.skills.length === 1 ? "skill" : "skills"}` : "Add your skills"}
+                  <Link
+                    to={
+                      profile.skills.length
+                        ? `${paths.myProfile}#profile-skills`
+                        : `${paths.editProfile}#skills`
+                    }
+                    className="rounded-full bg-page px-3 py-1.5 text-brand hover:bg-brand/10"
+                  >
+                    {profile.skills.length
+                      ? `${profile.skills.length} ${profile.skills.length === 1 ? "skill" : "skills"}`
+                      : "Add your skills"}
                   </Link>
                 </div>
               </div>
@@ -322,7 +373,21 @@ export default function DashboardPage(): ReactElement {
         </section>
 
         <section className="mt-8 grid gap-6 lg:grid-cols-2">
-          {profileQuery.isPending ? <Card><p className="text-sm text-muted">Loading profile information...</p></Card> : profile ? <ProfileCompletionCard profile={profile} compact /> : <Card><p className="text-sm text-muted">Profile completion is unavailable right now.</p></Card>}
+          {profileQuery.isPending ? (
+            <Card>
+              <p className="text-sm text-muted">
+                Loading profile information...
+              </p>
+            </Card>
+          ) : profile ? (
+            <ProfileCompletionCard profile={profile} compact />
+          ) : (
+            <Card>
+              <p className="text-sm text-muted">
+                Profile completion is unavailable right now.
+              </p>
+            </Card>
+          )}
 
           <Card>
             <div className="flex items-center justify-between gap-3">
@@ -396,8 +461,19 @@ export default function DashboardPage(): ReactElement {
               <div className="mt-5 space-y-4">
                 {latestConnections.map((connection) => (
                   <div key={connection.id} className="flex items-center gap-3">
-                    <Link to={paths.profilePattern.replace(":userId", connection.user.userId)} aria-label={`View ${connection.user.displayName}'s profile`} className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                      <Avatar name={connection.user.displayName} src={connection.user.avatarUrl ?? undefined} size="md" />
+                    <Link
+                      to={paths.profilePattern.replace(
+                        ":userId",
+                        connection.user.userId,
+                      )}
+                      aria-label={`View ${connection.user.displayName}'s profile`}
+                      className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      <Avatar
+                        name={connection.user.displayName}
+                        src={connection.user.avatarUrl ?? undefined}
+                        size="md"
+                      />
                     </Link>
 
                     <div className="min-w-0 flex-1">
@@ -464,8 +540,19 @@ export default function DashboardPage(): ReactElement {
               <div className="mt-5 space-y-4">
                 {latestIncomingRequests.map((connection) => (
                   <div key={connection.id} className="flex items-center gap-3">
-                    <Link to={paths.profilePattern.replace(":userId", connection.user.userId)} aria-label={`View ${connection.user.displayName}'s profile`} className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                      <Avatar name={connection.user.displayName} src={connection.user.avatarUrl ?? undefined} size="md" />
+                    <Link
+                      to={paths.profilePattern.replace(
+                        ":userId",
+                        connection.user.userId,
+                      )}
+                      aria-label={`View ${connection.user.displayName}'s profile`}
+                      className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      <Avatar
+                        name={connection.user.displayName}
+                        src={connection.user.avatarUrl ?? undefined}
+                        size="md"
+                      />
                     </Link>
 
                     <div className="min-w-0 flex-1">
