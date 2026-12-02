@@ -748,6 +748,8 @@ model PortfolioProject {
   profile     Profile                 @relation(fields: [profileId], references: [id], onDelete: Cascade)
   skills      PortfolioProjectSkill[]
   reports     UserReport[]
+  sharedPosts Post[]                  @relation("SharedWorkSamplePost")
+  postDrafts  PostDraft[]             @relation("SharedWorkSampleDraft")
 
   @@index([profileId])
   @@index([profileId, isFeatured, createdAt])
@@ -911,10 +913,12 @@ model Post {
   imageUrl   String?  @map("image_url") @db.VarChar(2048)
   imageUrls  String[] @default([]) @map("image_urls")
   videoUrl   String?  @map("video_url") @db.VarChar(2048)
+  workSampleId String? @map("work_sample_id") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   author   User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  workSample PortfolioProject? @relation("SharedWorkSamplePost", fields: [workSampleId], references: [id], onDelete: SetNull)
   repostOf Post?         @relation("PostReposts", fields: [repostOfId], references: [id], onDelete: Cascade)
   reposts  Post[]        @relation("PostReposts")
   likes    PostLike[]
@@ -928,6 +932,7 @@ model Post {
   @@index([createdAt])
   @@index([authorId, createdAt])
   @@index([repostOfId])
+  @@index([workSampleId])
   @@index([visibility, createdAt])
   @@map("posts")
 }
@@ -940,12 +945,15 @@ model PostDraft {
   imageUrl   String?        @map("image_url") @db.VarChar(2048)
   imageUrls  String[]       @default([]) @map("image_urls")
   videoUrl   String?        @map("video_url") @db.VarChar(2048)
+  workSampleId String?      @map("work_sample_id") @db.Uuid
   mentionUserIds String[]    @default([]) @map("mention_user_ids") @db.Uuid
   createdAt  DateTime       @default(now()) @map("created_at")
   updatedAt  DateTime       @updatedAt @map("updated_at")
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workSample PortfolioProject? @relation("SharedWorkSampleDraft", fields: [workSampleId], references: [id], onDelete: SetNull)
 
   @@index([userId, updatedAt])
+  @@index([workSampleId])
   @@map("post_drafts")
 }
 

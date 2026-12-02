@@ -30,7 +30,7 @@ import { FollowToggleButton } from "../follows/FollowToggleButton";
 import { apiClient } from "../../services/apiClient";
 import { uploadPostMedia } from "./postsService";
 
-import type { Post, PostReaction, PostVisibility } from "./posts.types";
+import type { Post, PostReaction, PostVisibility, PostWorkSample } from "./posts.types";
 
 const reactionOptions: Array<{ key: PostReaction; emoji: string; label: string }> = [
   { key: "like", emoji: "👍", label: "Like" },
@@ -39,6 +39,24 @@ const reactionOptions: Array<{ key: PostReaction; emoji: string; label: string }
   { key: "support", emoji: "🤝", label: "Support" },
   { key: "insightful", emoji: "💡", label: "Insightful" },
 ];
+
+function LinkedWorkSampleCard({ workSample }: { workSample: PostWorkSample | null }) {
+  if (!workSample) return null;
+
+  const destination = `${profilePath(workSample.owner.userId)}?workId=${encodeURIComponent(workSample.id)}#profile-work`;
+  return (
+    <Link to={destination} className="mt-4 flex flex-col overflow-hidden rounded-xl border border-line bg-surface transition hover:border-brand/40 hover:shadow-sm sm:flex-row">
+      {workSample.imageUrl ? <img src={workSample.imageUrl} alt={`Preview of ${workSample.title}`} loading="lazy" className="aspect-video w-full bg-page object-cover sm:aspect-auto sm:h-36 sm:w-48 sm:shrink-0" /> : <div className="flex aspect-video w-full items-center justify-center bg-brand/5 text-sm font-semibold text-brand sm:aspect-auto sm:h-36 sm:w-48 sm:shrink-0">Work sample</div>}
+      <div className="min-w-0 flex-1 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-brand">{workSample.workType.replaceAll("_", " ")} · Shared from a profile</p>
+        <h3 className="mt-1 line-clamp-1 text-base font-semibold text-navy">{workSample.title}</h3>
+        <p className="mt-1 text-xs text-muted">By {workSample.owner.displayName}</p>
+        <p className="mt-2 line-clamp-2 text-sm leading-5 text-ink">{workSample.description}</p>
+        <span className="mt-3 inline-flex text-sm font-semibold text-brand">View original work sample</span>
+      </div>
+    </Link>
+  );
+}
 
 interface PostCardProps {
   post: Post;
@@ -559,6 +577,7 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
                 {post.repostOf.content.trim() ? <PostContent content={post.repostOf.content} mentions={post.repostOf.mentions} className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800" /> : null}
                 <PostLinkPreview content={post.repostOf.content} />
                 <PostMedia imageUrls={post.repostOf.imageUrls} imageUrl={post.repostOf.imageUrl} videoUrl={post.repostOf.videoUrl} label="Original post" />
+                <LinkedWorkSampleCard workSample={post.repostOf.workSample} />
               </div>
             </>
           ) : (
@@ -566,6 +585,7 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
               <PostContent content={post.content} mentions={post.mentions} className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800" />
               <PostLinkPreview content={post.content} />
               <PostMedia imageUrls={post.imageUrls} imageUrl={post.imageUrl} videoUrl={post.videoUrl} label="Post" />
+              <LinkedWorkSampleCard workSample={post.workSample} />
             </>
           )}
         </div>

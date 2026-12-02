@@ -28,6 +28,18 @@ export interface PostMention {
   displayName: string;
 }
 
+export interface PostWorkSample {
+  id: string;
+  title: string;
+  description: string;
+  workType: string;
+  imageUrl: string | null;
+  owner: {
+    userId: string;
+    displayName: string;
+  };
+}
+
 export interface Post {
   id: string;
   content: string;
@@ -35,6 +47,7 @@ export interface Post {
   visibility: PostVisibility;
   commentsEnabled: boolean;
   isPinned: boolean;
+  workSample: PostWorkSample | null;
   imageUrl: string | null;
   imageUrls: string[];
   videoUrl: string | null;
@@ -48,6 +61,7 @@ export interface Post {
     imageUrl: string | null;
     imageUrls: string[];
     videoUrl: string | null;
+    workSample: PostWorkSample | null;
     author: PostAuthor;
   } | null;
   likesCount: number;
@@ -65,6 +79,8 @@ export interface Post {
 export interface PostDraft {
   id: string;
   content: string;
+  workSampleId: string | null;
+  workSample: PostWorkSample | null;
   visibility: PostVisibility;
   imageUrl: string | null;
   imageUrls: string[];
@@ -76,6 +92,7 @@ export interface PostDraft {
 
 export interface PostDraftInput {
   content: string;
+  workSampleId?: string | null;
   visibility: PostVisibility;
   imageUrl?: string | null;
   imageUrls?: string[];
@@ -111,6 +128,7 @@ export interface SharePostResponse {
 
 export interface CreatePostInput {
   content: string;
+  workSampleId?: string | null;
   visibility: PostVisibility;
   imageUrl?: string | null;
   imageUrls?: string[];
@@ -120,6 +138,7 @@ export interface CreatePostInput {
 
 export interface UpdatePostInput {
   content?: string;
+  workSampleId?: string | null;
   visibility?: PostVisibility;
   commentsEnabled?: boolean;
   imageUrl?: string | null;

@@ -22,6 +22,7 @@ export const postDraftParamsSchema = z.object({ draftId: uuidSchema });
 
 export const postDraftPayloadSchema = z.object({
   content: z.string().trim().max(3000).default(""),
+  workSampleId: uuidSchema.nullable().optional(),
   mentionUserIds: mentionUserIdsSchema,
   visibility: z.enum(["public", "connections", "private"]).default("public"),
   imageUrl: mediaUrlSchema,
@@ -29,7 +30,7 @@ export const postDraftPayloadSchema = z.object({
   videoUrl: mediaUrlSchema,
 }).refine((data) => !((data.imageUrl || data.imageUrls?.length) && data.videoUrl), {
   message: "Attach either an image or a video, not both.",
-}).refine((data) => Boolean(data.content || data.imageUrl || data.imageUrls?.length || data.videoUrl), {
+}).refine((data) => Boolean(data.content || data.workSampleId || data.imageUrl || data.imageUrls?.length || data.videoUrl), {
   message: "Add some text or attach an image or video before saving a draft.",
 });
 
@@ -45,6 +46,7 @@ export const commentParamsSchema = z.object({
 
 export const createPostSchema = z.object({
   content: z.string().trim().max(3000).default(""),
+  workSampleId: uuidSchema.nullable().optional(),
   mentionUserIds: mentionUserIdsSchema,
   visibility: z.enum(["public", "connections", "private"]).default("public"),
   commentsEnabled: z.boolean().default(true),
@@ -53,13 +55,14 @@ export const createPostSchema = z.object({
   videoUrl: mediaUrlSchema,
 }).refine((data) => !((data.imageUrl || data.imageUrls?.length) && data.videoUrl), {
   message: "Attach either an image or a video, not both.",
-}).refine((data) => Boolean(data.content || data.imageUrl || data.imageUrls?.length || data.videoUrl), {
+}).refine((data) => Boolean(data.content || data.workSampleId || data.imageUrl || data.imageUrls?.length || data.videoUrl), {
   message: "Add some text or attach an image or video.",
 });
 
 export const updatePostSchema = z
   .object({
     content: z.string().trim().min(1).max(3000).optional(),
+    workSampleId: uuidSchema.nullable().optional(),
     visibility: z.enum(["public", "connections", "private"]).optional(),
     commentsEnabled: z.boolean().optional(),
     imageUrl: mediaUrlSchema,
@@ -72,6 +75,7 @@ export const updatePostSchema = z
   .refine(
     (data) =>
       data.content !== undefined ||
+      data.workSampleId !== undefined ||
       data.visibility !== undefined ||
       data.commentsEnabled !== undefined ||
       data.imageUrl !== undefined ||

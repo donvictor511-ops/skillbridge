@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { Link } from "react-router";
 
-import { paths } from "../../app/paths";
+import { paths, profilePath } from "../../app/paths";
 import { Avatar } from "../../components/ui/Avatar";
 import { Textarea } from "../../components/ui/Textarea";
 import { useMyProfile } from "../profiles/profileQueries";
@@ -23,9 +23,24 @@ const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"];
 
 type MediaType = "image" | "video";
 
-export function PostComposer({ initialContent = "" }: { initialContent?: string }) {
+interface PostComposerProps {
+  initialContent?: string;
+  initialWorkSampleId?: string | null;
+  initialWorkSampleTitle?: string | null;
+  initialWorkSampleOwnerId?: string | null;
+}
+
+export function PostComposer({
+  initialContent = "",
+  initialWorkSampleId = null,
+  initialWorkSampleTitle = null,
+  initialWorkSampleOwnerId = null,
+}: PostComposerProps) {
   const [content, setContent] = useState(() => initialContent);
-  const [visibility, setVisibility] = useState<PostVisibility>("public");
+  const [workSampleId, setWorkSampleId] = useState<string | null>(() => initialWorkSampleId);
+  const [workSampleTitle, setWorkSampleTitle] = useState<string | null>(() => initialWorkSampleTitle);
+  const [workSampleOwnerId, setWorkSampleOwnerId] = useState<string | null>(() => initialWorkSampleOwnerId);
+  const [visibility, setVisibility] = useState<PostVisibility>(() => initialWorkSampleId ? "connections" : "public");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
@@ -215,6 +230,9 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
 
   function clearComposer() {
     setContent("");
+    setWorkSampleId(null);
+    setWorkSampleTitle(null);
+    setWorkSampleOwnerId(null);
     setMentionUserIds([]);
     setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null);
     setVisibility("public");
@@ -223,15 +241,18 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
   }
 
   async function handleSaveDraft() {
-    if ((!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy) return;
+    if ((!trimmedContent && !workSampleId && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy) return;
     setSubmitError(null);
     try {
       const media = await resolveMediaUrls();
-      const input = { content: trimmedContent, visibility, mentionUserIds, ...media };
+      const input = { content: trimmedContent, workSampleId, visibility, mentionUserIds, ...media };
       const savedDraft = activeDraftId
         ? await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input })
         : await createDraftMutation.mutateAsync(input);
       setActiveDraftId(savedDraft.id);
+      setWorkSampleId(savedDraft.workSampleId);
+      setWorkSampleTitle(savedDraft.workSample?.title ?? null);
+      setWorkSampleOwnerId(savedDraft.workSample?.owner.userId ?? null);
       setMediaFile(null);
       setImageFiles([]); setImagePreviewUrls([]); setSavedImageUrls(savedDraft.imageUrls ?? []);
       const savedMediaUrl = savedDraft.imageUrl ?? savedDraft.videoUrl;
@@ -245,7 +266,7 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
   }
 
   function confirmDiscardComposerChanges() {
-    if (!activeDraftId) return trimmedContent || mediaFile || mediaUrl || imageFiles.length || savedImageUrls.length
+    if (!activeDraftId) return trimmedContent || workSampleId || mediaFile || mediaUrl || imageFiles.length || savedImageUrls.length
       ? window.confirm("Replace this unsaved post with another draft? Your current changes will be lost.")
       : true;
 
@@ -257,6 +278,7 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
     const savedMediaUrl = savedDraft.imageUrl ?? savedDraft.videoUrl;
     const hasChanges = Boolean(mediaFile)
       || trimmedContent !== savedDraft.content
+      || workSampleId !== savedDraft.workSampleId
       || visibility !== savedDraft.visibility
       || mentionUserIds.some((id) => !savedDraft.mentionUserIds.includes(id))
       || savedDraft.mentionUserIds.some((id) => !mentionUserIds.includes(id))
@@ -267,6 +289,9 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
   function loadDraft(draft: NonNullable<typeof draftsQuery.data>[number]) {
     if (!confirmDiscardComposerChanges()) return;
     setContent(draft.content);
+    setWorkSampleId(draft.workSampleId);
+    setWorkSampleTitle(draft.workSample?.title ?? null);
+    setWorkSampleOwnerId(draft.workSample?.owner.userId ?? null);
     setMentionUserIds(draft.mentionUserIds ?? []);
     setMentionQuery(""); setMentionStart(null); setHashtagQuery(""); setHashtagStart(null);
     setVisibility(draft.visibility);
@@ -295,7 +320,7 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if ((!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy) {
+    if ((!trimmedContent && !workSampleId && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy) {
       return;
     }
 
@@ -305,10 +330,10 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
     try {
       const media = await resolveMediaUrls();
       if (activeDraftId) {
-        await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input: { content: trimmedContent, visibility, mentionUserIds, ...media } });
+        await updateDraftMutation.mutateAsync({ draftId: activeDraftId, input: { content: trimmedContent, workSampleId, visibility, mentionUserIds, ...media } });
         await publishDraftMutation.mutateAsync(activeDraftId);
       } else {
-        await createPostMutation.mutateAsync({ content: trimmedContent, visibility, mentionUserIds, ...media });
+        await createPostMutation.mutateAsync({ content: trimmedContent, workSampleId, visibility, mentionUserIds, ...media });
       }
 
       clearComposer();
@@ -374,7 +399,7 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
             {draftsQuery.data?.map((draft) => (
               <li key={draft.id} className="flex items-center gap-2 rounded-lg bg-white p-2">
                 <button type="button" onClick={() => loadDraft(draft)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-sm font-medium text-slate-800">{draft.content || (draft.imageUrl ? "Photo draft" : "Video draft")}</span>
+                  <span className="block truncate text-sm font-medium text-slate-800">{draft.content || (draft.workSample?.title ? `Work sample: ${draft.workSample.title}` : draft.imageUrl ? "Photo draft" : "Video draft")}</span>
                   <span className="block text-xs text-slate-500">Saved {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(draft.updatedAt))}</span>
                 </button>
                 <button type="button" onClick={() => void handleDeleteDraft(draft.id)} disabled={isBusy} className="rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">Delete</button>
@@ -385,6 +410,14 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
       ) : null}
 
       <form onSubmit={handleSubmit} className="mt-4">
+        {workSampleId ? <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/20 bg-brand/5 p-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-brand">Work sample attached</p>
+            {workSampleTitle ? <p className="mt-1 truncate text-sm font-semibold text-ink">{workSampleTitle}</p> : <p className="mt-1 text-sm text-ink">This post will link to the original work sample.</p>}
+            {workSampleOwnerId ? <Link to={`${profilePath(workSampleOwnerId)}?workId=${encodeURIComponent(workSampleId)}#profile-work`} className="mt-1 inline-flex text-xs font-semibold text-brand hover:underline">View selected work sample</Link> : null}
+          </div>
+          <button type="button" onClick={() => { setWorkSampleId(null); setWorkSampleTitle(null); setWorkSampleOwnerId(null); }} disabled={isBusy} className="min-h-10 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-surface">Remove</button>
+        </div> : null}
         <Textarea
           label="What's on your mind?"
           placeholder="What would you like to share with the SkillBridge community?"
@@ -489,14 +522,14 @@ export function PostComposer({ initialContent = "" }: { initialContent?: string 
             <button
               type="button"
               onClick={() => void handleSaveDraft()}
-              disabled={(!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy}
+              disabled={(!trimmedContent && !workSampleId && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy}
               className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {createDraftMutation.isPending || updateDraftMutation.isPending || isUploadingMedia ? "Saving draft…" : activeDraftId ? "Save draft changes" : "Save draft"}
             </button>
             <button
               type="submit"
-              disabled={(!trimmedContent && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy}
+              disabled={(!trimmedContent && !workSampleId && !mediaFile && !mediaUrl && !imageFiles.length && !savedImageUrls.length) || isBusy}
               className="inline-flex items-center justify-center rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isUploadingMedia

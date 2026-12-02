@@ -28,6 +28,76 @@ const postAuthorSelect = {
   },
 } satisfies Prisma.UserSelect;
 
+const postWorkSampleSelect = {
+  id: true,
+  title: true,
+  description: true,
+  workType: true,
+  imageUrl: true,
+  visibility: true,
+  profile: { select: { userId: true, displayName: true, visibility: true } },
+} satisfies Prisma.PortfolioProjectSelect;
+
+type PostWorkSample = Prisma.PortfolioProjectGetPayload<{ select: typeof postWorkSampleSelect }>;
+type PostVisibilityValue = "public" | "connections" | "private";
+
+function formatWorkSample(
+  workSample: PostWorkSample | null,
+  postAuthorId: string,
+  postVisibility: PostVisibilityValue,
+) {
+  if (!workSample) return null;
+
+  const ownerOnly = workSample.visibility === "private" || workSample.profile.visibility === "private";
+  if (ownerOnly && (workSample.profile.userId !== postAuthorId || postVisibility !== "private")) return null;
+
+  const membersOnly = workSample.visibility === "members" || workSample.profile.visibility === "members";
+  if (membersOnly && postVisibility === "public") return null;
+
+  return {
+    id: workSample.id,
+    title: workSample.title,
+    description: workSample.description,
+    workType: workSample.workType,
+    imageUrl: workSample.imageUrl,
+    owner: {
+      userId: workSample.profile.userId,
+      displayName: workSample.profile.displayName,
+    },
+  };
+}
+
+type WorkSampleStore = Pick<Prisma.TransactionClient, "portfolioProject">;
+
+async function ensureWorkSampleCanBeShared(
+  store: WorkSampleStore,
+  authorId: string,
+  workSampleId: string | null | undefined,
+  postVisibility: PostVisibilityValue,
+): Promise<void> {
+  if (!workSampleId) return;
+
+  const workSample = await store.portfolioProject.findUnique({
+    where: { id: workSampleId },
+    select: { visibility: true, profile: { select: { userId: true, visibility: true } } },
+  });
+  if (!workSample) throw new AppError(404, "WORK_SAMPLE_NOT_FOUND", "This work sample is no longer available to share.");
+
+  const isOwner = workSample.profile.userId === authorId;
+  const ownerOnly = workSample.visibility === "private" || workSample.profile.visibility === "private";
+  if (ownerOnly && !isOwner) throw new AppError(404, "WORK_SAMPLE_NOT_FOUND", "This work sample is no longer available to share.");
+  if (ownerOnly && postVisibility !== "private") {
+    throw new AppError(400, "WORK_SAMPLE_VISIBILITY_MISMATCH", "A private work sample can only be attached to a post visible to you.");
+  }
+
+  const membersOnly = workSample.visibility === "members" || workSample.profile.visibility === "members";
+  if (membersOnly && postVisibility === "public") {
+    throw new AppError(400, "WORK_SAMPLE_VISIBILITY_MISMATCH", "This work sample is visible to members only. Set the post visibility to connections or private to share it.");
+  }
+}
+
+const postWorkSampleRelation = { select: postWorkSampleSelect };
+
 const postSelect = {
   id: true,
   content: true,
@@ -44,14 +114,18 @@ const postSelect = {
   author: {
     select: postAuthorSelect,
   },
+  workSample: postWorkSampleRelation,
   mentions: { select: { userId: true, displayName: true } },
   repostOf: {
     select: {
       id: true,
+      authorId: true,
       content: true,
+      visibility: true,
       imageUrl: true,
       imageUrls: true,
       videoUrl: true,
+      workSample: postWorkSampleRelation,
       author: { select: postAuthorSelect },
       mentions: { select: { userId: true, displayName: true } },
       _count: { select: { reposts: { where: { moderationStatus: "published" } } } },
@@ -212,6 +286,7 @@ function formatPost(
       avatarUrl: post.author.profile?.avatarUrl ?? null,
       isFollowedByViewer,
     },
+    workSample: formatWorkSample(post.workSample, post.authorId, post.visibility),
     repostOf: source && originalAuthor ? {
       id: source.id,
       content: source.content,
@@ -219,6 +294,7 @@ function formatPost(
       imageUrl: source.imageUrl,
       imageUrls: source.imageUrls.length ? source.imageUrls : source.imageUrl ? [source.imageUrl] : [],
       videoUrl: source.videoUrl,
+      workSample: formatWorkSample(source.workSample, source.authorId, source.visibility),
       author: {
         userId: originalAuthor.id,
         displayName: originalAuthor.profile?.displayName ?? "Unavailable profile",
@@ -475,11 +551,13 @@ export async function listProfilePosts(authorId: string, viewer: AuthUser | unde
 export async function createPost(authorId: string, input: CreatePostInput) {
   const assessment = await assessContent(authorId, input.content, "post");
   const post = await prisma.$transaction(async (tx) => {
+    await ensureWorkSampleCanBeShared(tx, authorId, input.workSampleId, input.visibility);
     const mentionTargets = await resolvePostMentionTargets(tx, authorId, input.content, input.mentionUserIds);
     const created = await tx.post.create({
       data: {
         authorId,
         content: input.content,
+        workSampleId: input.workSampleId ?? null,
         visibility: input.visibility,
         commentsEnabled: input.commentsEnabled,
         imageUrl: input.imageUrl ?? null,
@@ -502,7 +580,10 @@ export async function createPost(authorId: string, input: CreatePostInput) {
 
 const postDraftSelect = {
   id: true,
+  userId: true,
   content: true,
+  workSampleId: true,
+  workSample: postWorkSampleRelation,
   visibility: true,
   imageUrl: true,
   imageUrls: true,
@@ -512,28 +593,50 @@ const postDraftSelect = {
   updatedAt: true,
 } satisfies Prisma.PostDraftSelect;
 
+function formatPostDraft(draft: Prisma.PostDraftGetPayload<{ select: typeof postDraftSelect }>) {
+  return {
+    id: draft.id,
+    content: draft.content,
+    workSampleId: draft.workSampleId,
+    workSample: formatWorkSample(draft.workSample, draft.userId, "private"),
+    visibility: draft.visibility,
+    imageUrl: draft.imageUrl,
+    imageUrls: draft.imageUrls,
+    videoUrl: draft.videoUrl,
+    mentionUserIds: draft.mentionUserIds,
+    createdAt: draft.createdAt,
+    updatedAt: draft.updatedAt,
+  };
+}
+
 export async function listPostDrafts(userId: string) {
-  return prisma.postDraft.findMany({
+  const drafts = await prisma.postDraft.findMany({
     where: { userId },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     select: postDraftSelect,
   });
+  return drafts.map(formatPostDraft);
 }
 
 export async function createPostDraft(userId: string, input: PostDraftPayload) {
-  return prisma.postDraft.create({
+  await ensureWorkSampleCanBeShared(prisma, userId, input.workSampleId, input.visibility);
+  const draft = await prisma.postDraft.create({
     data: { userId, ...input, imageUrl: input.imageUrl ?? null, imageUrls: input.imageUrls ?? (input.imageUrl ? [input.imageUrl] : []), videoUrl: input.videoUrl ?? null },
     select: postDraftSelect,
   });
+  return formatPostDraft(draft);
 }
 
 export async function updatePostDraft(userId: string, draftId: string, input: PostDraftPayload) {
+  const existingDraft = await prisma.postDraft.findFirst({ where: { id: draftId, userId }, select: { id: true } });
+  if (!existingDraft) throw new AppError(404, "POST_DRAFT_NOT_FOUND", "Draft not found.");
+  await ensureWorkSampleCanBeShared(prisma, userId, input.workSampleId, input.visibility);
   const result = await prisma.postDraft.updateMany({
     where: { id: draftId, userId },
     data: { ...input, imageUrl: input.imageUrl ?? null, imageUrls: input.imageUrls ?? (input.imageUrl ? [input.imageUrl] : []), videoUrl: input.videoUrl ?? null },
   });
   if (result.count !== 1) throw new AppError(404, "POST_DRAFT_NOT_FOUND", "Draft not found.");
-  return prisma.postDraft.findFirstOrThrow({ where: { id: draftId, userId }, select: postDraftSelect });
+  return formatPostDraft(await prisma.postDraft.findFirstOrThrow({ where: { id: draftId, userId }, select: postDraftSelect }));
 }
 
 export async function deletePostDraft(userId: string, draftId: string) {
@@ -546,6 +649,7 @@ export async function publishPostDraft(userId: string, draftId: string) {
   if (!draft) throw new AppError(404, "POST_DRAFT_NOT_FOUND", "Draft not found.");
   const assessment = await assessContent(userId, draft.content, "post");
   const post = await prisma.$transaction(async (tx) => {
+    await ensureWorkSampleCanBeShared(tx, userId, draft.workSampleId, draft.visibility);
     const claim = await tx.postDraft.deleteMany({ where: { id: draftId, userId, updatedAt: draft.updatedAt } });
     if (claim.count !== 1) {
       throw new AppError(409, "POST_DRAFT_CHANGED", "This draft changed while it was publishing. Review it and try again.");
@@ -555,6 +659,7 @@ export async function publishPostDraft(userId: string, draftId: string) {
       data: {
         authorId: userId,
         content: draft.content,
+        workSampleId: draft.workSampleId,
         visibility: draft.visibility,
         imageUrl: draft.imageUrl,
         imageUrls: draft.imageUrls,
@@ -641,6 +746,14 @@ export async function updatePost(
   postId: string,
   input: UpdatePostInput,
 ) {
+  const existingPost = await prisma.post.findFirst({
+    where: { id: postId, authorId, repostOfId: null },
+    select: { visibility: true, workSampleId: true },
+  });
+  if (!existingPost) throw postNotFound();
+  const nextWorkSampleId = input.workSampleId === undefined ? existingPost.workSampleId : input.workSampleId;
+  await ensureWorkSampleCanBeShared(prisma, authorId, nextWorkSampleId, input.visibility ?? existingPost.visibility);
+
   const result = await prisma.post.updateMany({
     where: {
       id: postId,
@@ -648,6 +761,7 @@ export async function updatePost(
     },
     data: {
       ...(input.content !== undefined ? { content: input.content } : {}),
+      ...(input.workSampleId !== undefined ? { workSampleId: input.workSampleId } : {}),
       ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
       ...(input.commentsEnabled !== undefined ? { commentsEnabled: input.commentsEnabled } : {}),
       ...(input.imageUrls !== undefined

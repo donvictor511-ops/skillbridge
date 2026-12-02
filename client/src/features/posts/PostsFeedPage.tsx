@@ -11,7 +11,6 @@ import { PostCard } from "./PostCard";
 import { PostComposer } from "./PostComposer";
 import { useCurrentUser } from "../auth/authQueries";
 import { usePosts } from "./postsQueries";
-import { profilePath } from "../../app/paths";
 
 export function PostsFeedPage() {
   const lastScrolledHash = useRef<string | null>(null);
@@ -21,13 +20,6 @@ export function PostsFeedPage() {
   const shareParams = new URLSearchParams(location.search);
   const shareWorkUserId = shareParams.get("shareWorkUserId");
   const shareWorkId = shareParams.get("shareWorkId");
-  const shareWorkUrl = shareWorkUserId && shareWorkId ? (() => {
-    const url = new URL(profilePath(shareWorkUserId), window.location.origin);
-    url.searchParams.set("workId", shareWorkId);
-    url.hash = "profile-work";
-    return url.toString();
-  })() : null;
-  const initialWorkPost = shareWorkUrl ? `Check out this work sample:\n${shareWorkUrl}` : "";
   const currentUserQuery = useCurrentUser();
   const postsQuery = usePosts(false, feedScope);
   const {
@@ -86,7 +78,13 @@ export function PostsFeedPage() {
         </header>
 
         <div className="space-y-5">
-          <PostComposer key={shareWorkId ?? "new-post"} initialContent={initialWorkPost} />
+          <PostComposer
+            key={shareWorkId ?? "new-post"}
+            initialContent=""
+            initialWorkSampleId={shareWorkId}
+            initialWorkSampleTitle={shareParams.get("shareWorkTitle")}
+            initialWorkSampleOwnerId={shareWorkUserId}
+          />
 
           {postsQuery.isPending && (
             <Card className="flex items-center justify-center gap-3 py-10">
