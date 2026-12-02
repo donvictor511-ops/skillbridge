@@ -33,7 +33,7 @@ export default function PublicLayout(): ReactElement {
   }, []);
 
   return (
-    <div className={isMessagesRoute ? "flex h-[100dvh] flex-col overflow-hidden" : "flex min-h-screen flex-col"}>
+    <div className={isMessagesRoute ? "flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden" : "flex min-h-screen w-full min-w-0 flex-col"}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:font-semibold focus:text-brand focus:shadow-card"
@@ -51,7 +51,7 @@ export default function PublicLayout(): ReactElement {
       <main
         id="main-content"
         tabIndex={-1}
-        className={`flex-1 focus:outline-none ${isMessagesRoute ? "flex min-h-0 flex-col overflow-hidden" : ""}`}
+        className={`min-w-0 w-full flex-1 focus:outline-none ${isMessagesRoute ? "flex min-h-0 flex-col overflow-hidden" : ""}`}
       >
         <Outlet />
       </main>

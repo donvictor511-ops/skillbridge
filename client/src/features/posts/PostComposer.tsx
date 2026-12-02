@@ -28,6 +28,7 @@ interface PostComposerProps {
   initialWorkSampleId?: string | null;
   initialWorkSampleTitle?: string | null;
   initialWorkSampleOwnerId?: string | null;
+  onPostPublished?: () => void;
 }
 
 export function PostComposer({
@@ -35,6 +36,7 @@ export function PostComposer({
   initialWorkSampleId = null,
   initialWorkSampleTitle = null,
   initialWorkSampleOwnerId = null,
+  onPostPublished,
 }: PostComposerProps) {
   const [content, setContent] = useState(() => initialContent);
   const [workSampleId, setWorkSampleId] = useState<string | null>(() => initialWorkSampleId);
@@ -337,6 +339,7 @@ export function PostComposer({
       }
 
       clearComposer();
+      onPostPublished?.();
     } catch (error) {
       const apiMessage = isAxiosError<{ error?: { message?: string } }>(error)
         ? error.response?.data?.error?.message

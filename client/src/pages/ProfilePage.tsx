@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { ReactElement } from "react";
 import { Navigate, useLocation, useParams } from "react-router";
 import { paths } from "../app/paths";
@@ -18,6 +19,12 @@ export default function ProfilePage(): ReactElement {
   const { data: currentUser } = useCurrentUser();
   const profileQuery = useProfile(userId, 5000);
 
+  useEffect(() => {
+    // Profile links from feed cards should start at the profile header. Keep
+    // hash links intact for direct links to a work sample or profile section.
+    if (!location.hash) window.scrollTo({ top: 0, left: 0 });
+  }, [location.pathname, location.hash]);
+
   useDocumentTitle(
     profileQuery.data
       ? `${profileQuery.data.displayName} | SkillBridge`
@@ -30,7 +37,7 @@ export default function ProfilePage(): ReactElement {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
       {profileQuery.isPending ? <ProfileSkeleton /> : null}
 
       {profileQuery.isError ? (

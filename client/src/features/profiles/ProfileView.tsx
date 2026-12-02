@@ -116,7 +116,7 @@ export function ProfileView({ profile, owner }: ProfileViewProps): ReactElement 
       </div> : null}
 
       <div id="profile-activity" className="scroll-mt-28">
-        <ProfilePostsSection userId={profile.userId} />
+        <ProfilePostsSection userId={profile.userId} isOwner={isOwner} />
       </div>
     </div>
   );
