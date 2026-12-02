@@ -1,7 +1,77 @@
 import { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../db/prisma";
 import type { DiscoverQuery } from "./discover.schema";
+import { planDiscoveryPageSlots } from "./discover.ranking";
 import { getMutualConnectionCounts } from "../connections/mutualConnections";
+
+const visibleWorkWhere: Prisma.PortfolioProjectWhereInput = {
+  visibility: { in: ["public", "members"] },
+};
+
+function workSearchWhere(search: string): Prisma.PortfolioProjectWhereInput {
+  return {
+    ...visibleWorkWhere,
+    OR: [
+      { title: { contains: search, mode: "insensitive" } },
+      { description: { contains: search, mode: "insensitive" } },
+      { professionalField: { contains: search, mode: "insensitive" } },
+      { role: { contains: search, mode: "insensitive" } },
+      { outcome: { contains: search, mode: "insensitive" } },
+      {
+        skills: {
+          some: {
+            skill: { is: { name: { contains: search, mode: "insensitive" } } },
+          },
+        },
+      },
+    ],
+  };
+}
+
+function workSkillWhere(skill: string): Prisma.PortfolioProjectWhereInput {
+  return {
+    ...visibleWorkWhere,
+    skills: {
+      some: {
+        skill: { is: { name: { contains: skill, mode: "insensitive" } } },
+      },
+    },
+  };
+}
+
+function discoverProfileSelect(
+  workPreviewWhere: Prisma.PortfolioProjectWhereInput = visibleWorkWhere,
+) {
+  return {
+    userId: true,
+    displayName: true,
+    headline: true,
+    location: true,
+    avatarUrl: true,
+    user: {
+      select: {
+        capabilities: true,
+        skills: {
+          select: {
+            skill: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    },
+    _count: { select: { projects: { where: visibleWorkWhere } } },
+    projects: {
+      where: workPreviewWhere,
+      orderBy: [{ isFeatured: "desc" }, { featuredOrder: "asc" }, { createdAt: "desc" }],
+      take: 1,
+      select: { title: true, imageUrl: true, workType: true },
+    },
+  } satisfies Prisma.ProfileSelect;
+}
 
 export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
   const { search, skill, location, accountType, networkStatus, workSamplesAvailable, sortBy, page, limit } = query;
@@ -20,26 +90,27 @@ export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
 
   if (skill) {
     filters.push({
-      user: {
-        is: {
-          skills: {
-            some: {
-              skill: {
-                is: {
-                  name: {
-                    contains: skill,
-                    mode: "insensitive",
+      OR: [
+        {
+          user: {
+            is: {
+              skills: {
+                some: {
+                  skill: {
+                    is: { name: { contains: skill, mode: "insensitive" } },
                   },
                 },
               },
             },
           },
         },
-      },
+        { projects: { some: workSkillWhere(skill) } },
+      ],
     });
   }
 
   if (search) {
+    const matchingWork = workSearchWhere(search);
     filters.push({
       OR: [
         {
@@ -78,6 +149,7 @@ export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
             },
           },
         },
+        { projects: { some: matchingWork } },
       ],
     });
   }
@@ -105,58 +177,126 @@ export async function discoverProfiles(viewerId: string, query: DiscoverQuery) {
     },
 
     AND: filters,
-    ...(workSamplesAvailable ? { projects: { some: { visibility: { in: ["public", "members"] } } } } : {}),
+    ...(workSamplesAvailable ? { projects: { some: visibleWorkWhere } } : {}),
   };
 
   const skip = (page - 1) * limit;
+  const orderBy: Prisma.ProfileOrderByWithRelationInput[] = sortBy === "recent"
+    ? [{ updatedAt: "desc" }, { displayName: "asc" }]
+    : [
+        { avatarUrl: { sort: "desc", nulls: "last" } },
+        { headline: { sort: "desc", nulls: "last" } },
+        { bio: { sort: "desc", nulls: "last" } },
+        { location: { sort: "desc", nulls: "last" } },
+        { createdAt: "desc" },
+        { displayName: "asc" },
+      ];
 
-  const [total, profiles] = await prisma.$transaction([
-    prisma.profile.count({ where }),
+  const { total, profiles } = await prisma.$transaction(async (tx) => {
+    const total = await tx.profile.count({ where });
+    if (sortBy === "recent") {
+      const profiles = await tx.profile.findMany({
+        where,
+        orderBy,
+        skip,
+        take: limit,
+        select: discoverProfileSelect(),
+      });
+      return { total, profiles };
+    }
 
-    prisma.profile.findMany({
-      where,
-      orderBy: sortBy === "recent"
-        ? [{ updatedAt: "desc" }, { displayName: "asc" }]
-        : [
-            { avatarUrl: { sort: "desc", nulls: "last" } },
-            { headline: { sort: "desc", nulls: "last" } },
-            { bio: { sort: "desc", nulls: "last" } },
-            { updatedAt: "desc" },
-            { displayName: "asc" },
-          ],
-      skip,
-      take: limit,
-      select: {
-        userId: true,
-        displayName: true,
-        headline: true,
-        location: true,
-        avatarUrl: true,
-        user: {
-          select: {
-            capabilities: true,
-            skills: {
-              select: {
-                skill: {
-                  select: {
-                    id: true,
-                    name: true,
-                  },
-                },
-              },
-            },
+    // Rank matching work first and other public work second. Reserve one slot
+    // per twelve results for profiles without public work so newer members can
+    // still be discovered. Counts and page reads stay in SQL; pagination does
+    // not require loading the full discovery population into memory.
+    const matchingWork = search
+      ? workSearchWhere(search)
+      : skill
+        ? workSkillWhere(skill)
+        : null;
+    const visibleWorkProfiles: Prisma.ProfileWhereInput = {
+      projects: { some: visibleWorkWhere },
+    };
+    const lanes: {
+      where: Prisma.ProfileWhereInput;
+      previewWhere: Prisma.PortfolioProjectWhereInput;
+    }[] = matchingWork
+      ? [
+          {
+            where: { AND: [where, { projects: { some: matchingWork } }] },
+            previewWhere: matchingWork,
           },
-        },
-        _count: { select: { projects: { where: { visibility: { in: ["public", "members"] } } } } },
-        projects: {
-          where: { visibility: { in: ["public", "members"] } },
-          orderBy: [{ isFeatured: "desc" }, { featuredOrder: "asc" }, { createdAt: "desc" }],
-          take: 1,
-          select: { title: true, imageUrl: true, workType: true },
-        },
-      },
-    }),
-  ]);
+          {
+            where: {
+              AND: [
+                where,
+                visibleWorkProfiles,
+                { NOT: { projects: { some: matchingWork } } },
+              ],
+            },
+            previewWhere: visibleWorkWhere,
+          },
+          {
+            where: { AND: [where, { NOT: visibleWorkProfiles }] },
+            previewWhere: visibleWorkWhere,
+          },
+        ]
+      : [
+          { where: { AND: [where, visibleWorkProfiles] }, previewWhere: visibleWorkWhere },
+          { where: { AND: [where, { NOT: visibleWorkProfiles }] }, previewWhere: visibleWorkWhere },
+        ];
+
+    const laneCounts = await Promise.all(
+      lanes.map(({ where: laneWhere }) => tx.profile.count({ where: laneWhere })),
+    );
+    const rotationLaneIndex = lanes.length - 1;
+    const primaryTotal = laneCounts
+      .slice(0, rotationLaneIndex)
+      .reduce((totalCount, count) => totalCount + count, 0);
+    const noWorkTotal = laneCounts[rotationLaneIndex];
+    const pagePlan = planDiscoveryPageSlots({ page, limit, total, primaryTotal, noWorkTotal });
+
+    let primaryRemaining = pagePlan.primaryTake;
+    let laneSkip = pagePlan.primarySkip;
+    const pagePlans: { laneIndex: number; skip: number; take: number }[] = [];
+    for (let laneIndex = 0; laneIndex < rotationLaneIndex && primaryRemaining > 0; laneIndex += 1) {
+      const available = Math.max(0, laneCounts[laneIndex] - laneSkip);
+      const take = Math.min(primaryRemaining, available);
+      if (take > 0) pagePlans.push({ laneIndex, skip: laneSkip, take });
+      primaryRemaining -= take;
+      laneSkip = Math.max(0, laneSkip - laneCounts[laneIndex]);
+    }
+
+    const profilePages = await Promise.all(
+      pagePlans.map(({ laneIndex, skip: lanePageSkip, take }) => {
+        const lane = lanes[laneIndex];
+        return tx.profile.findMany({
+          where: lane.where,
+          orderBy,
+          skip: lanePageSkip,
+          take,
+          select: discoverProfileSelect(lane.previewWhere),
+        });
+      }),
+    );
+    const noWorkProfiles = pagePlan.noWorkTake > 0
+      ? await tx.profile.findMany({
+          where: lanes[rotationLaneIndex].where,
+          orderBy: [{ createdAt: "desc" }, { displayName: "asc" }],
+          skip: pagePlan.noWorkSkip,
+          take: pagePlan.noWorkTake,
+          select: discoverProfileSelect(),
+        })
+      : [];
+    const primaryProfiles = profilePages.flat();
+    let primaryIndex = 0;
+    let noWorkIndex = 0;
+    const profiles = pagePlan.slots.map((kind) => {
+      if (kind === "noWork") return noWorkProfiles[noWorkIndex++];
+      return primaryProfiles[primaryIndex++];
+    }).filter((profile) => profile !== undefined);
+    return { total, profiles };
+  });
 
   return {
     profiles: profiles.map((profile) => ({
