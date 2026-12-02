@@ -74,22 +74,22 @@ export function SocialAuthButtons(): ReactElement {
   }
 
   return (
-    <div className="mb-6 space-y-4">
+    <div className="mt-6 space-y-4">
       {oauthError ? (
         <ErrorMessage
-          title="Could not sign in"
-          message="That sign-in did not finish. Try again, or use your email and password."
+          title="Could not continue with that provider"
+          message="The provider sign-in or sign-up did not finish. Try again, or use your email and password."
         />
       ) : null}
+      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-muted">
+        <span className="h-px flex-1 bg-line" />
+        <span>Or continue with</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
       <div className="space-y-3">
         {providerButton("google")}
         {providerButton("linkedin")}
         {providerButton("github")}
-      </div>
-      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-muted">
-        <span className="h-px flex-1 bg-line" />
-        <span>Or continue with email</span>
-        <span className="h-px flex-1 bg-line" />
       </div>
     </div>
   );

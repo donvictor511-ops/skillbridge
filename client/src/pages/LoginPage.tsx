@@ -23,8 +23,8 @@ export default function LoginPage(): ReactElement {
       }
     >
       <>
-        <SocialAuthButtons />
         <LoginForm />
+        <SocialAuthButtons />
       </>
     </AuthCard>
   );

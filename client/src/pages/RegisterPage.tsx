@@ -23,8 +23,8 @@ export default function RegisterPage(): ReactElement {
       }
     >
       <>
-        <SocialAuthButtons />
         <RegisterForm />
+        <SocialAuthButtons />
       </>
     </AuthCard>
   );
