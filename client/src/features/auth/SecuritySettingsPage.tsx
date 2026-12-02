@@ -9,8 +9,8 @@ function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-export function SecuritySettingsPage(): ReactElement {
-  useDocumentTitle("Security and sessions | SkillBridge");
+export function SecuritySettingsPage({ embedded = false }: { embedded?: boolean } = {}): ReactElement {
+  useDocumentTitle(embedded ? "Account settings | SkillBridge" : "Security and sessions | SkillBridge");
   const sessions = useAccountSessions();
   const revokeSession = useRevokeAccountSession();
   const revokeOthers = useRevokeOtherAccountSessions();
@@ -29,15 +29,8 @@ export function SecuritySettingsPage(): ReactElement {
     revokeOthers.mutate(undefined, { onSuccess: (result) => setNotice(`${result.revokedCount} ${result.revokedCount === 1 ? "session" : "sessions"} signed out.`) });
   }
 
-  return (
-    <main className="min-h-screen bg-page px-4 py-8 sm:px-6">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <header>
-          <p className="text-sm font-semibold uppercase tracking-wide text-brand">Your account</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">Security and sessions</h1>
-          <p className="mt-2 text-sm text-muted">Review active sign-ins and end sessions you don’t recognize.</p>
-        </header>
-
+  const content = (
+    <>
         {notice ? <p role="status" className="rounded-lg border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">{notice}</p> : null}
         {revokeSession.isError || revokeOthers.isError ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">Couldn’t update your sessions. Refresh the list and try again.</p> : null}
 
@@ -63,7 +56,8 @@ export function SecuritySettingsPage(): ReactElement {
                 : <p className="mt-4 rounded-lg bg-page px-4 py-3 text-sm text-muted">No active sessions were found. Refresh the page to check this browser session again.</p>}
           {!sessions.isError && sessions.data?.length ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"><p className="text-sm text-muted">{otherSessions.length} other active {otherSessions.length === 1 ? "session" : "sessions"}</p><Button variant="secondary" size="sm" disabled={!otherSessions.length || revokeSession.isPending || revokeOthers.isPending} loading={revokeOthers.isPending} onClick={handleRevokeOthers}><LogOut className="mr-2 h-4 w-4" />Sign out other sessions</Button></div> : null}
         </Card>
-      </div>
-    </main>
+    </>
   );
+  if (embedded) return <section className="space-y-6"><header><h2 className="text-xl font-bold text-navy">Security and sessions</h2><p className="mt-1 text-sm text-muted">Review active sign-ins and end sessions you don’t recognize.</p></header>{content}</section>;
+  return <main className="min-h-screen bg-page px-4 py-8 sm:px-6"><div className="mx-auto max-w-3xl space-y-6"><header><p className="text-sm font-semibold uppercase tracking-wide text-brand">Your account</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">Security and sessions</h1><p className="mt-2 text-sm text-muted">Review active sign-ins and end sessions you don’t recognize.</p></header>{content}</div></main>;
 }

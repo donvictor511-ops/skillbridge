@@ -3,6 +3,7 @@ import { BellRing, Smartphone, Trash2 } from "lucide-react";
 import { Card } from "../../components/ui/Card";
 import { ErrorMessage } from "../../components/ui/ErrorMessage";
 import { Spinner } from "../../components/ui/Spinner";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { useDeleteNotificationDevice, useNotificationSettings, useUpdateNotificationPreferences } from "./notificationsQueries";
 import type { NotificationPreferences } from "./notifications.types";
 import { browserPushSupported, currentBrowserDeviceLabel, enableBrowserPush, removeCurrentBrowserPush } from "./firebaseWeb";
@@ -17,7 +18,8 @@ const categories: Array<{ key: keyof Pick<NotificationPreferences, "postLikes" |
   { key: "platformUpdates", label: "Platform and account updates", description: "Moderation and important account updates" },
 ];
 
-export function NotificationSettingsPage() {
+export function NotificationSettingsPage({ embedded = false }: { embedded?: boolean } = {}) {
+  useDocumentTitle(embedded ? "Account settings | SkillBridge" : "Notification settings | SkillBridge");
   const settings = useNotificationSettings();
   const preferencesMutation = useUpdateNotificationPreferences();
   const deleteDevice = useDeleteNotificationDevice();
@@ -53,11 +55,10 @@ export function NotificationSettingsPage() {
     finally { setBusy(false); }
   }
 
-  if (settings.isPending) return <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><Card className="flex justify-center py-12"><Spinner label="Loading notification settings" /></Card></main>;
-  if (settings.isError || !preferences) return <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><ErrorMessage title="Could not load notification settings" message="Please try again." onRetry={() => void settings.refetch()} /></main>;
+  if (settings.isPending) return <Card className="flex justify-center py-12"><Spinner label="Loading notification settings" /></Card>;
+  if (settings.isError || !preferences) return <ErrorMessage title="Could not load notification settings" message="Please try again." onRetry={() => void settings.refetch()} />;
 
-  return <main className="min-h-screen bg-page px-4 py-8 sm:px-6"><div className="mx-auto max-w-3xl space-y-6">
-    <header><p className="text-sm font-semibold uppercase tracking-wider text-brand">Your account</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">Notification settings</h1><p className="mt-2 text-sm text-muted">Choose which updates SkillBridge sends and where they appear.</p></header>
+  const content = <>
     {message ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{message}</p> : null}
     <Card>
       <h2 className="flex items-center gap-2 text-lg font-semibold text-navy"><BellRing className="h-5 w-5 text-brand" />Delivery</h2>
@@ -79,7 +80,9 @@ export function NotificationSettingsPage() {
       <h2 className="flex items-center gap-2 text-lg font-semibold text-navy"><Smartphone className="h-5 w-5 text-brand" />Push devices</h2><p className="mt-1 text-sm text-muted">Remove browsers that should no longer receive push notifications.</p>
       {settings.data.devices.length ? <ul className="mt-4 divide-y divide-line">{settings.data.devices.map((device) => <li key={device.id} className="flex items-center justify-between gap-3 py-3"><span className="min-w-0"><span className="block font-medium text-ink">{device.label}</span><span className="block text-xs text-muted">Last active {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(device.lastSeenAt))}</span></span><button type="button" disabled={busy || deleteDevice.isPending} onClick={() => void removeDevice(device.id, device.label)} className="rounded-lg p-2 text-muted hover:bg-danger/10 hover:text-danger-strong disabled:opacity-50" aria-label={`Remove ${device.label}`}><Trash2 className="h-4 w-4" /></button></li>)}</ul> : <p className="mt-4 text-sm text-muted">No browsers are registered for push notifications.</p>}
     </Card>
-  </div></main>;
+  </>;
+  if (embedded) return <section className="space-y-6"><header><h2 className="text-xl font-bold text-navy">Notifications</h2><p className="mt-1 text-sm text-muted">Choose which updates SkillBridge sends and where they appear.</p></header>{content}</section>;
+  return <main className="min-h-screen bg-page px-4 py-8 sm:px-6"><div className="mx-auto max-w-3xl space-y-6"><header><p className="text-sm font-semibold uppercase tracking-wider text-brand">Your account</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">Notification settings</h1><p className="mt-2 text-sm text-muted">Choose which updates SkillBridge sends and where they appear.</p></header>{content}</div></main>;
 }
 
 function PreferenceRow({ label, description, checked, disabled, onChange, actionLabel }: { label: string; description: string; checked: boolean; disabled: boolean; onChange: (value: boolean) => void; actionLabel?: string }) {

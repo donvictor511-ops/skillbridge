@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate } from "react-router";
 import type { RouteObject } from "react-router";
 import { paths } from "./paths";
 import { GuestRoute } from "../features/auth/GuestRoute";
@@ -24,9 +24,7 @@ import DiscoverPage from "../pages/DiscoverPage";
 import ConnectionsPage from "../pages/ConnectionsPage";
 import { PostsFeedPage } from "../features/posts/PostsFeedPage";
 import { SavedPostsPage } from "../features/posts/SavedPostsPage";
-import { NotificationSettingsPage } from "../features/notifications/NotificationSettingsPage";
-import { PrivacySafetySettingsPage } from "../features/profiles/PrivacySafetySettingsPage";
-import { SecuritySettingsPage } from "../features/auth/SecuritySettingsPage";
+import DashboardSettingsPage from "../pages/DashboardSettingsPage";
 import { NotificationsPage } from "../features/notifications/NotificationsPage";
 import { MessagesPage } from "../features/messages/MessagesPage";
 import { CommunitiesPage } from "../features/communities/CommunitiesPage";
@@ -74,11 +72,12 @@ export const router = createBrowserRouter([
                 children: [
                   { path: paths.posts, element: <PostsFeedPage /> },
                   { path: paths.savedPosts, element: <SavedPostsPage /> },
-                  { path: paths.notificationSettings, element: <NotificationSettingsPage /> },
-                  { path: paths.privacySettings, element: <PrivacySafetySettingsPage /> },
-                  { path: paths.securitySettings, element: <SecuritySettingsPage /> },
+                  { path: paths.notificationSettings, element: <Navigate to={`${paths.dashboardSettings}?tab=notifications`} replace /> },
+                  { path: paths.privacySettings, element: <Navigate to={`${paths.dashboardSettings}?tab=privacy`} replace /> },
+                  { path: paths.securitySettings, element: <Navigate to={`${paths.dashboardSettings}?tab=security`} replace /> },
                   { path: paths.notifications, element: <NotificationsPage /> },
                   { path: paths.dashboard, element: <DashboardPage /> },
+                  { path: paths.dashboardSettings, element: <DashboardSettingsPage /> },
                   { path: paths.discover, element: <DiscoverPage /> },
                   { path: paths.search, element: <SearchPage /> },
                   { path: paths.connections, element: <ConnectionsPage /> },

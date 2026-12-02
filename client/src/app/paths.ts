@@ -6,6 +6,7 @@ export const paths = {
   resetPassword: "/reset-password",
   onboarding: "/onboarding",
   dashboard: "/dashboard",
+  dashboardSettings: "/dashboard/settings",
   posts: "/posts",
   savedPosts: "/posts/saved",
   notificationSettings: "/settings/notifications",

@@ -8,11 +8,8 @@ import {
   Send,
   ArrowRight,
   Pencil,
-  Eye,
   MapPin,
-  BriefcaseBusiness,
-  GraduationCap,
-  FolderKanban,
+  Settings,
 } from "lucide-react";
 
 import { paths } from "../app/paths";
@@ -30,6 +27,8 @@ import { AccountAppealForm } from "../features/auth/AccountAppealForm";
 import { capabilityOptions } from "../features/onboarding/onboardingOptions";
 import { useMyProfile } from "../features/profiles/profileQueries";
 import { useConnections } from "../features/connections/connectionsQueries";
+import { ProfileCompletionCard } from "../features/profiles/ProfileCompletionCard";
+import { getAvailabilityOption } from "../features/profiles/availability";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 export default function DashboardPage(): ReactElement {
@@ -50,6 +49,7 @@ export default function DashboardPage(): ReactElement {
   const logoutMutation = useLogout();
 
   const profile = profileQuery.data;
+  const availability = profile?.availabilityStatus ? getAvailabilityOption(profile.availabilityStatus) : null;
   const connections = connectionsQuery.data ?? [];
 
   const acceptedConnections = connections.filter(
@@ -79,22 +79,6 @@ export default function DashboardPage(): ReactElement {
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     )
     .slice(0, 3);
-
-  const profileChecklist = profile
-    ? [
-        Boolean(profile.headline?.trim()),
-        Boolean(profile.location?.trim()),
-        Boolean(profile.bio?.trim()),
-        Boolean(profile.avatarUrl),
-        profile.skills.length > 0,
-        profile.experiences.length > 0,
-        profile.education.length > 0,
-        profile.projects.length > 0,
-      ]
-    : [];
-
-  const completedProfileItems = profileChecklist.filter(Boolean).length;
-  const profileCompletion = Math.round((completedProfileItems / 8) * 100);
 
   const accountTypes =
     user?.capabilities
@@ -131,15 +115,15 @@ export default function DashboardPage(): ReactElement {
 
           <div className="flex flex-wrap gap-3">
             <Link
-              to={paths.myProfile}
+              to={paths.dashboardSettings}
               className={getButtonClasses({
                 variant: "secondary",
                 size: "md",
                 fullWidth: false,
               })}
             >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              My profile
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              Account settings
             </Link>
 
             <Button
@@ -206,6 +190,7 @@ export default function DashboardPage(): ReactElement {
                   <Badge tone="brand">
                     {accountTypes || "SkillBridge member"}
                   </Badge>
+                  {availability ? <Badge tone={availability.tone}>{availability.label}</Badge> : null}
                 </div>
 
                 <p className="mt-1 text-sm text-muted">
@@ -219,6 +204,15 @@ export default function DashboardPage(): ReactElement {
                     {profile.location}
                   </p>
                 )}
+
+                <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+                  <Link to={profile.projects.length ? `${paths.myProfile}#profile-work` : `${paths.editProfile}#projects`} className="rounded-full bg-page px-3 py-1.5 text-brand hover:bg-brand/10">
+                    {profile.projects.length ? `${profile.projects.length} work ${profile.projects.length === 1 ? "sample" : "samples"}` : "Add your first work sample"}
+                  </Link>
+                  <Link to={profile.skills.length ? `${paths.myProfile}#profile-skills` : `${paths.editProfile}#skills`} className="rounded-full bg-page px-3 py-1.5 text-brand hover:bg-brand/10">
+                    {profile.skills.length ? `${profile.skills.length} ${profile.skills.length === 1 ? "skill" : "skills"}` : "Add your skills"}
+                  </Link>
+                </div>
               </div>
 
               <Link
@@ -328,103 +322,7 @@ export default function DashboardPage(): ReactElement {
         </section>
 
         <section className="mt-8 grid gap-6 lg:grid-cols-2">
-          <Card>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold text-navy">Profile completion</h2>
-
-                <p className="mt-1 text-sm text-muted">
-                  Make your profile more useful to other members.
-                </p>
-              </div>
-
-              {profile && (
-                <Badge tone={profileCompletion === 100 ? "success" : "brand"}>
-                  {profileCompletion}%
-                </Badge>
-              )}
-            </div>
-
-            {profileQuery.isPending ? (
-              <p className="mt-5 text-sm text-muted">
-                Loading profile information...
-              </p>
-            ) : profile ? (
-              <>
-                <div
-                  className="mt-5 h-2 overflow-hidden rounded-full bg-line"
-                  role="progressbar"
-                  aria-label="Profile completion"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={profileCompletion}
-                >
-                  <div
-                    className="h-full rounded-full bg-brand transition-all"
-                    style={{ width: `${profileCompletion}%` }}
-                  />
-                </div>
-
-                <p className="mt-3 text-sm text-muted">
-                  {completedProfileItems} of 8 profile sections completed.
-                </p>
-
-                <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-                  <div className="flex items-center gap-2">
-                    <BriefcaseBusiness className="h-4 w-4 text-muted" />
-                    Headline
-                    {profile.headline ? (
-                      <Badge tone="success">Done</Badge>
-                    ) : (
-                      <Badge tone="warning">Add</Badge>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-muted" />
-                    Location
-                    {profile.location ? (
-                      <Badge tone="success">Done</Badge>
-                    ) : (
-                      <Badge tone="warning">Add</Badge>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="h-4 w-4 text-muted" />
-                    Education
-                    {profile.education.length > 0 ? (
-                      <Badge tone="success">Done</Badge>
-                    ) : (
-                      <Badge tone="warning">Add</Badge>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <FolderKanban className="h-4 w-4 text-muted" />
-                    Projects
-                    {profile.projects.length > 0 ? (
-                      <Badge tone="success">Done</Badge>
-                    ) : (
-                      <Badge tone="warning">Add</Badge>
-                    )}
-                  </div>
-                </div>
-
-                <Link
-                  to={paths.editProfile}
-                  className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-brand hover:text-brand-hover"
-                >
-                  Improve your profile
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </>
-            ) : (
-              <p className="mt-5 text-sm text-muted">
-                Profile completion is unavailable right now.
-              </p>
-            )}
-          </Card>
+          {profileQuery.isPending ? <Card><p className="text-sm text-muted">Loading profile information...</p></Card> : profile ? <ProfileCompletionCard profile={profile} compact /> : <Card><p className="text-sm text-muted">Profile completion is unavailable right now.</p></Card>}
 
           <Card>
             <div className="flex items-center justify-between gap-3">

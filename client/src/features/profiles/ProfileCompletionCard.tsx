@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { Check, Circle, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Circle, Sparkles } from "lucide-react";
 import { Link } from "react-router";
 import { paths } from "../../app/paths";
 import { Card } from "../../components/ui";
@@ -8,9 +8,10 @@ import type { OwnerProfile } from "../../types/profile";
 
 interface ProfileCompletionCardProps {
   profile: OwnerProfile;
+  compact?: boolean;
 }
 
-export function ProfileCompletionCard({ profile }: ProfileCompletionCardProps): ReactElement {
+export function ProfileCompletionCard({ profile, compact = false }: ProfileCompletionCardProps): ReactElement {
   const [showSuggestions, setShowSuggestions] = useState(true);
   const criteria = [
     { label: "Add a profile photo", complete: Boolean(profile.avatarUrl), weight: 5, section: "basics" },
@@ -30,6 +31,28 @@ export function ProfileCompletionCard({ profile }: ProfileCompletionCardProps): 
   const completedWeight = criteria.reduce((sum, item) => sum + (item.complete ? item.weight : 0), 0);
   const percentage = Math.round((completedWeight / totalWeight) * 100);
   const completed = criteria.filter(({ complete }) => complete).length;
+
+  if (compact) {
+    return (
+      <Card>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-navy">Profile completion</h2>
+            <p className="mt-1 text-sm text-muted">Make your profile more useful to other members.</p>
+          </div>
+          <p className="shrink-0 text-sm font-semibold text-navy">{percentage}%</p>
+        </div>
+        <div className="mt-5 h-2 overflow-hidden rounded-full bg-page" role="progressbar" aria-label="Professional profile completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
+          <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${percentage}%` }} />
+        </div>
+        <p className="mt-3 text-sm text-muted">{completed} of {criteria.length} profile details completed.</p>
+        <Link to={paths.editProfile} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-brand hover:text-brand-hover">
+          Improve your profile
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </Card>
+    );
+  }
 
   return (
     <Card padding="lg">
