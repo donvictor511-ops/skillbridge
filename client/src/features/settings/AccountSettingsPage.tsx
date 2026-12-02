@@ -11,12 +11,12 @@ import { getConnectedAccounts } from "./settingsService";
 
 const providerNames: Record<string, string> = { google: "Google", github: "GitHub", linkedin: "LinkedIn" };
 
-export function AccountSettingsPage() {
+export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }) {
   const user = useCurrentUser();
   const profile = useMyProfile();
   const accounts = useQuery({ queryKey: ["settings", "connected-accounts"], queryFn: getConnectedAccounts, retry: false });
 
-  return <SettingsFrame section="account">
+  return <SettingsFrame section="account" embedded={embedded}>
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><Mail className="h-5 w-5 text-brand" />Email address</h3>
       {user.isPending ? <div className="mt-4"><Spinner label="Loading account details" /></div> : <p className="mt-3 break-all text-sm text-ink">{user.data?.email ?? "Could not load your email address."}</p>}

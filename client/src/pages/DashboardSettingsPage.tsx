@@ -1,16 +1,22 @@
 import type { ReactElement } from "react";
 import { useSearchParams } from "react-router";
-import { Bell, ShieldCheck, KeyRound } from "lucide-react";
+import { Bell, Database, KeyRound, SlidersHorizontal, ShieldCheck, UserRound } from "lucide-react";
 import { Card } from "../components/ui";
 import { NotificationSettingsPage } from "../features/notifications/NotificationSettingsPage";
-import { PrivacySafetySettingsPage } from "../features/profiles/PrivacySafetySettingsPage";
-import { SecuritySettingsPage } from "../features/auth/SecuritySettingsPage";
+import { AccountSettingsPage } from "../features/settings/AccountSettingsPage";
+import { DataAccountSettingsPage } from "../features/settings/DataAccountSettingsPage";
+import { PreferencesSettingsPage } from "../features/settings/PreferencesSettingsPage";
+import { PrivacySafetySettingsPage } from "../features/settings/PrivacySafetySettingsPage";
+import { SecuritySessionsSettingsPage } from "../features/settings/SecuritySessionsSettingsPage";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 const tabs = [
+  { id: "account", label: "Account information", icon: UserRound },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "privacy", label: "Privacy & safety", icon: ShieldCheck },
   { id: "security", label: "Security & sessions", icon: KeyRound },
+  { id: "preferences", label: "Preferences", icon: SlidersHorizontal },
+  { id: "data", label: "Data & account", icon: Database },
 ] as const;
 
 type SettingsTab = (typeof tabs)[number]["id"];
@@ -21,7 +27,7 @@ export default function DashboardSettingsPage(): ReactElement {
   const requestedTab = searchParams.get("tab");
   const activeTab: SettingsTab = tabs.some((tab) => tab.id === requestedTab)
     ? (requestedTab as SettingsTab)
-    : "notifications";
+    : "account";
 
   function selectTab(tab: SettingsTab) {
     setSearchParams({ tab }, { replace: true });
@@ -33,11 +39,11 @@ export default function DashboardSettingsPage(): ReactElement {
         <header>
           <p className="text-sm font-semibold uppercase tracking-wide text-brand">Your account</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">Account settings</h1>
-          <p className="mt-2 text-sm text-muted">Manage notifications, privacy, and account security from one place.</p>
+          <p className="mt-2 text-sm text-muted">Manage account information, notifications, privacy, and security in one place.</p>
         </header>
 
         <Card>
-          <div role="tablist" aria-label="Account settings" className="grid grid-cols-1 gap-1 sm:grid-cols-3">
+          <div role="tablist" aria-label="Account settings" className="grid grid-cols-2 gap-1 sm:grid-cols-3">
             {tabs.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -57,9 +63,12 @@ export default function DashboardSettingsPage(): ReactElement {
         </Card>
 
         <div id="account-settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${activeTab}`}>
+          {activeTab === "account" ? <AccountSettingsPage embedded /> : null}
           {activeTab === "notifications" ? <NotificationSettingsPage embedded /> : null}
           {activeTab === "privacy" ? <PrivacySafetySettingsPage embedded /> : null}
-          {activeTab === "security" ? <SecuritySettingsPage embedded /> : null}
+          {activeTab === "security" ? <SecuritySessionsSettingsPage embedded /> : null}
+          {activeTab === "preferences" ? <PreferencesSettingsPage embedded /> : null}
+          {activeTab === "data" ? <DataAccountSettingsPage embedded /> : null}
         </div>
       </div>
     </main>

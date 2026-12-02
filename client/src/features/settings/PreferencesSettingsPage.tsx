@@ -13,7 +13,7 @@ function readSavedFlag(key: string): boolean {
   catch { return false; }
 }
 
-export function PreferencesSettingsPage() {
+export function PreferencesSettingsPage({ embedded = false }: { embedded?: boolean }) {
   const { themePreference, setThemePreference } = useTheme();
   const [largeText, setLargeText] = useState(readSavedFlag(LARGE_TEXT_KEY));
   const [reduceMotion, setReduceMotion] = useState(readSavedFlag(REDUCED_MOTION_KEY));
@@ -28,7 +28,7 @@ export function PreferencesSettingsPage() {
     try { window.localStorage.setItem(REDUCED_MOTION_KEY, String(reduceMotion)); } catch { /* Preference remains active for this visit. */ }
   }, [reduceMotion]);
 
-  return <SettingsFrame section="preferences">
+  return <SettingsFrame section="preferences" embedded={embedded}>
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><MonitorCog className="h-5 w-5 text-brand" />Appearance</h3>
       <p className="mt-2 text-sm text-muted">Choose a theme for SkillBridge. System default follows your device setting.</p>

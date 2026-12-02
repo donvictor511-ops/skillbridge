@@ -6,7 +6,7 @@ import { Card } from "../../components/ui/Card";
 import { downloadAccountData } from "./settingsService";
 import { ComingSoon, SettingsFrame } from "./SettingsFrame";
 
-export function DataAccountSettingsPage() {
+export function DataAccountSettingsPage({ embedded = false }: { embedded?: boolean }) {
   const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -27,7 +27,7 @@ export function DataAccountSettingsPage() {
     finally { setDownloading(false); }
   }
 
-  return <SettingsFrame section="data">
+  return <SettingsFrame section="data" embedded={embedded}>
     {message ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{message}</p> : null}
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><Download className="h-5 w-5 text-brand" />Download your data</h3>

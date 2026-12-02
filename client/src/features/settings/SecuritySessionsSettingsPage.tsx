@@ -17,7 +17,7 @@ function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-export function SecuritySessionsSettingsPage() {
+export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: boolean }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const sessions = useQuery({ queryKey: ["settings", "sessions"], queryFn: getAccountSessions, retry: false });
@@ -67,7 +67,7 @@ export function SecuritySessionsSettingsPage() {
     catch { setSessionMessage("Could not sign out all devices. Please try again."); }
   }
 
-  return <SettingsFrame section="security">
+  return <SettingsFrame section="security" embedded={embedded}>
     {sessionMessage ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{sessionMessage}</p> : null}
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><MonitorSmartphone className="h-5 w-5 text-brand" />Active sign-ins</h3>

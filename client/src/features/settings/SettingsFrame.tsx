@@ -14,8 +14,14 @@ const sections = [
 
 export type SettingsSection = (typeof sections)[number]["id"];
 
-export function SettingsFrame({ section, children }: { section: SettingsSection; children: ReactNode }) {
+export function SettingsFrame({ section, children, embedded = false }: { section: SettingsSection; children: ReactNode; embedded?: boolean }) {
   const current = sections.find((item) => item.id === section)!;
+  if (embedded) {
+    return <section aria-labelledby="settings-section-title" className="space-y-4">
+      <h2 id="settings-section-title" className="text-xl font-bold text-navy">{current.label}</h2>
+      {children}
+    </section>;
+  }
   return (
     <main className="min-h-screen bg-page px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-4xl space-y-6">

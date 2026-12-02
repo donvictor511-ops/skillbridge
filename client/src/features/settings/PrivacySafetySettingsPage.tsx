@@ -14,7 +14,7 @@ const visibilityLabels = {
   private: "Private",
 } as const;
 
-export function PrivacySafetySettingsPage() {
+export function PrivacySafetySettingsPage({ embedded = false }: { embedded?: boolean }) {
   const profile = useMyProfile();
   const updateProfile = useUpdateProfile();
   const queryClient = useQueryClient();
@@ -38,7 +38,7 @@ export function PrivacySafetySettingsPage() {
     finally { setUnblockingId(null); }
   }
 
-  return <SettingsFrame section="privacy">
+  return <SettingsFrame section="privacy" embedded={embedded}>
     {message ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{message}</p> : null}
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><Shield className="h-5 w-5 text-brand" />Profile visibility</h3>
