@@ -27,6 +27,7 @@ import { PostLinkPreview } from "./PostLinkPreview";
 import { PostReactionsDialog } from "./PostReactionsDialog";
 import { ContentReportButton } from "./ContentReportButton";
 import { FollowToggleButton } from "../follows/FollowToggleButton";
+import { useMyProfile } from "../profiles/profileQueries";
 import { apiClient } from "../../services/apiClient";
 import { uploadPostMedia } from "./postsService";
 
@@ -155,6 +156,8 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [editVisibility, setEditVisibility] = useState<PostVisibility>(post.visibility);
+  const [editWorkSampleId, setEditWorkSampleId] = useState<string | null>(null);
+  const [editWorkSampleChanged, setEditWorkSampleChanged] = useState(false);
   const [editCommentsEnabled, setEditCommentsEnabled] = useState(post.commentsEnabled);
   const [editImageUrls, setEditImageUrls] = useState<string[]>(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
   const [editImageFiles, setEditImageFiles] = useState<File[]>([]);
@@ -200,6 +203,8 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
   const [repostError, setRepostError] = useState<string | null>(null);
 
   const currentUserQuery = useCurrentUser();
+  const isOwner = currentUserQuery.data?.id === post.author.userId;
+  const myProfileQuery = useMyProfile(isOwner && isEditing);
 
   const likeMutation = useLikePost();
   const unlikeMutation = useUnlikePost();
@@ -213,8 +218,15 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
   const hidePostMutation = useHidePost();
   const connectionsQuery = useConnections("accepted", showConnections);
 
-  const isOwner = currentUserQuery.data?.id === post.author.userId;
   const isLikePending = likeMutation.isPending || unlikeMutation.isPending || reactionMutation.isPending;
+  const selectedWorkSample = myProfileQuery.data?.projects.find((project) => project.id === editWorkSampleId) ?? null;
+  const selectedSampleIsPrivate = Boolean(selectedWorkSample && (selectedWorkSample.visibility === "private" || myProfileQuery.data?.visibility === "private"));
+  const selectedSampleIsMembersOnly = Boolean(selectedWorkSample && (selectedWorkSample.visibility === "members" || myProfileQuery.data?.visibility === "members"));
+  const workSampleVisibilityError = selectedSampleIsPrivate && editVisibility !== "private"
+    ? "This work sample is private. Set the post to Only me to attach it."
+    : selectedSampleIsMembersOnly && editVisibility === "public"
+      ? "This work sample is visible to members. Set the post to My connections or Only me to attach it."
+      : null;
   const postUrl = `${window.location.origin}${paths.posts}#post-${post.id}`;
 
   async function handleCopyLink() {
@@ -338,12 +350,13 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
       const uploadedImages = await Promise.all(editImageFiles.map(uploadPostMedia));
       await updateMutation.mutateAsync({
         postId: post.id,
-        input: { content: trimmedContent, visibility: editVisibility, commentsEnabled: editCommentsEnabled, ...(post.videoUrl ? {} : { imageUrls: [...editImageUrls, ...uploadedImages.map(({ mediaUrl }) => mediaUrl)] }) },
+        input: { content: trimmedContent, visibility: editVisibility, commentsEnabled: editCommentsEnabled, ...(editWorkSampleChanged ? { workSampleId: editWorkSampleId } : {}), ...(post.videoUrl ? {} : { imageUrls: [...editImageUrls, ...uploadedImages.map(({ mediaUrl }) => mediaUrl)] }) },
       });
 
       editImagePreviews.forEach((url) => URL.revokeObjectURL(url));
       setEditImageFiles([]);
       setEditImagePreviews([]);
+      setEditWorkSampleChanged(false);
       setIsEditing(false);
     } catch {
       // The mutation error is displayed below.
@@ -375,6 +388,8 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
     setEditContent(post.content);
     setEditVisibility(post.visibility);
     setEditCommentsEnabled(post.commentsEnabled);
+    setEditWorkSampleId(post.workSample?.id ?? null);
+    setEditWorkSampleChanged(false);
     editImagePreviews.forEach((url) => URL.revokeObjectURL(url));
     setEditImageUrls(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
     setEditImageFiles([]);
@@ -469,6 +484,8 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
                     setEditContent(post.content);
                     setEditVisibility(post.visibility);
                     setEditCommentsEnabled(post.commentsEnabled);
+                    setEditWorkSampleId(post.workSample?.id ?? null);
+                    setEditWorkSampleChanged(false);
                     setEditImageUrls(post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : []);
                     setEditImageFiles([]);
                     setEditImagePreviews([]);
@@ -518,6 +535,29 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
                 </select>
               </label>
 
+              <div className="space-y-2 rounded-xl border border-line p-3">
+                <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+                  Attach a profile work sample
+                  <select
+                    aria-label="Attach a profile work sample"
+                    value={editWorkSampleId ?? ""}
+                    onChange={(event) => {
+                      setEditWorkSampleId(event.target.value || null);
+                      setEditWorkSampleChanged(true);
+                    }}
+                    disabled={myProfileQuery.isPending || updateMutation.isPending}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60"
+                  >
+                    <option value="">No work sample attached</option>
+                    {myProfileQuery.data?.projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+                  </select>
+                </label>
+                <p className="text-xs text-muted">A selected sample appears as a clickable preview card in the feed post.</p>
+                {selectedWorkSample && myProfileQuery.data ? <Link to={`${profilePath(myProfileQuery.data.userId)}?workId=${encodeURIComponent(selectedWorkSample.id)}#profile-work`} className="inline-flex text-xs font-semibold text-brand hover:underline">Preview {selectedWorkSample.title}</Link> : null}
+                {myProfileQuery.isError ? <p role="alert" className="text-xs text-danger-strong">Could not load your profile work samples. Try again before saving.</p> : null}
+                {workSampleVisibilityError ? <p role="alert" className="text-xs text-danger-strong">{workSampleVisibilityError}</p> : null}
+              </div>
+
               <label className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm text-ink">
                 <input type="checkbox" checked={editCommentsEnabled} onChange={(event) => setEditCommentsEnabled(event.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
                 <span><span className="block font-medium">Allow comments</span><span className="mt-0.5 block text-xs text-muted">When off, people can still read existing comments but cannot add comments or replies.</span></span>
@@ -538,7 +578,7 @@ export function PostCard({ post, hiddenMode = false, focusCommentId }: PostCardP
                   size="sm"
                   onClick={handleUpdate}
                   loading={updateMutation.isPending}
-                  disabled={!editContent.trim() || editContent.length > 3000}
+                  disabled={!editContent.trim() || editContent.length > 3000 || Boolean(workSampleVisibilityError) || (editWorkSampleChanged && myProfileQuery.isError)}
                 >
                   Save changes
                 </Button>

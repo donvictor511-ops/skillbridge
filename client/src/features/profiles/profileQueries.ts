@@ -13,10 +13,11 @@ export const profileKeys = {
 };
 
 // retry is false: a 401 or 404 is a real answer, not a glitch to retry.
-export function useMyProfile() {
+export function useMyProfile(enabled = true) {
   return useQuery({
     queryKey: profileKeys.me,
     queryFn: getMyProfile,
+    enabled,
     retry: false,
     staleTime: 30_000,
   });
