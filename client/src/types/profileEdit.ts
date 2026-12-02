@@ -12,6 +12,8 @@ export interface ProfilePatch {
   avatarUrl?: string | null;
   coverUrl?: string | null;
   visibility?: ProfileVisibility;
+  connectionRequestsEnabled?: boolean;
+  messagesFromConnectionsOnly?: boolean;
   interests?: string[];
   goals?: string[];
   spokenLanguages?: string[];

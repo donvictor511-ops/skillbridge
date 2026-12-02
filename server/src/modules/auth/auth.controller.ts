@@ -5,11 +5,12 @@ import {
   readSessionToken,
   setSessionCookie,
 } from "./auth.cookies";
-import { accountAppealSchema, loginSchema, passwordResetRequestSchema, passwordResetSchema, registerSchema } from "./auth.schema";
+import { accountAppealSchema, loginSchema, passwordChangeSchema, passwordResetRequestSchema, passwordResetSchema, registerSchema } from "./auth.schema";
 import { loginUser, registerUser, submitAccountAppeal } from "./auth.service";
-import { createSession, deleteSessionByToken } from "./session.service";
+import { createSession, deleteAllSessions, deleteOtherSessions, deleteSessionByToken, listSessions } from "./session.service";
 import { requestPasswordReset, resetPassword } from "./passwordReset.service";
 import { beginOAuth, completeOAuth, getOAuthAvailability, isOAuthProvider, oauthFailureUrl, oauthSuccessUrl } from "./oauth.service";
+import { changeAccountPassword, exportAccountData, getConnectedAccounts } from "./accountSettings.service";
 
 export function oauthProviders(_req: Request, res: Response): void {
   res.status(200).json({ data: getOAuthAvailability() });
@@ -108,4 +109,52 @@ export function me(req: Request, res: Response): void {
   }
 
   res.status(200).json({ data: { user: req.user } });
+}
+
+export async function accountSessions(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const token = readSessionToken(req);
+  if (!token) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { sessions: await listSessions(req.user.id, token) } });
+}
+
+export async function endOtherSessions(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const token = readSessionToken(req);
+  if (!token) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const signedOutCount = await deleteOtherSessions(req.user.id, token);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { signedOutCount } });
+}
+
+export async function endAllSessions(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  await deleteAllSessions(req.user.id);
+  clearSessionCookie(res);
+  res.status(204).send();
+}
+
+export async function changePasswordHandler(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const token = readSessionToken(req);
+  if (!token) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const input = passwordChangeSchema.parse(req.body);
+  const result = await changeAccountPassword(req.user.id, token, input.currentPassword, input.newPassword);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { message: "Password updated.", ...result } });
+}
+
+export async function connectedAccounts(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { accounts: await getConnectedAccounts(req.user.id) } });
+}
+
+export async function dataExport(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const data = await exportAccountData(req.user.id);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Content-Disposition", 'attachment; filename="skillbridge-account-data.json"');
+  res.status(200).json(data);
 }

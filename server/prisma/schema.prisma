@@ -655,6 +655,8 @@ model Profile {
   avatarUrl        String?            @map("avatar_url") @db.VarChar(2048)
   coverUrl         String?            @map("cover_url") @db.VarChar(2048)
   visibility       ProfileVisibility  @default(members)
+  connectionRequestsEnabled Boolean @default(true) @map("connection_requests_enabled")
+  messagesFromConnectionsOnly Boolean @default(false) @map("messages_from_connections_only")
   interests        String[]           @default([])
   goals            String[]           @default([])
   spokenLanguages  String[]           @default([]) @map("spoken_languages")

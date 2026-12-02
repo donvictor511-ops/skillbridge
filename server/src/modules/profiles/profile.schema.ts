@@ -101,6 +101,8 @@ export const updateProfileSchema = z
       .enum(VISIBILITIES, "Choose public, members, or private.")
       .optional(),
     availabilityStatus: z.enum(AVAILABILITY_STATUSES).nullable().optional(),
+    connectionRequestsEnabled: z.boolean().optional(),
+    messagesFromConnectionsOnly: z.boolean().optional(),
     interests: z
       .array(z.enum(INTERESTS, "Choose valid interests."))
       .max(MAX_INTERESTS, `Choose at most ${MAX_INTERESTS} interests.`)

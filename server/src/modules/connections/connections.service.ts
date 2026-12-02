@@ -38,6 +38,7 @@ export async function sendConnectionRequest(
       profile: {
         select: {
           visibility: true,
+          connectionRequestsEnabled: true,
         },
       },
     },
@@ -47,7 +48,8 @@ export async function sendConnectionRequest(
     !recipient ||
     !recipient.onboardedAt ||
     !recipient.profile ||
-    recipient.profile.visibility === "private"
+    recipient.profile.visibility === "private" ||
+    !recipient.profile.connectionRequestsEnabled
   ) {
     throw new AppError(
       404,

@@ -91,6 +91,8 @@ export interface PublicProfile {
 // What the OWNER gets: everything public, plus the private parts.
 export interface OwnerProfile extends PublicProfile {
   visibility: ProfileVisibility;
+  connectionRequestsEnabled: boolean;
+  messagesFromConnectionsOnly: boolean;
   goals: string[];
   allowCommunityInvites: boolean;
   createdAt: string;

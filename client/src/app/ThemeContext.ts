@@ -1,7 +1,13 @@
 import { createContext, useContext } from "react";
 export type Theme = "light" | "dark";
+export type ThemePreference = Theme | "system";
 
-interface ThemeContextValue { theme: Theme; toggleTheme: () => void; }
+interface ThemeContextValue {
+  theme: Theme;
+  themePreference: ThemePreference;
+  setThemePreference: (preference: ThemePreference) => void;
+  toggleTheme: () => void;
+}
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);
 

@@ -8,7 +8,7 @@ export const SESSION_COOKIE_NAME = "sb_session";
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 // We store only the hash of the token, never the token itself.
-function hashToken(token: string): string {
+export function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -23,7 +23,7 @@ export async function createSession(userId: string): Promise<CreatedSession> {
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
   await prisma.session.create({
-    data: { userId, tokenHash: hashToken(token), expiresAt },
+    data: { userId, tokenHash: hashSessionToken(token), expiresAt },
   });
 
   return { token, expiresAt };
@@ -34,7 +34,7 @@ export async function findUserBySessionToken(
   token: string,
 ): Promise<AuthUser | null> {
   const session = await prisma.session.findUnique({
-    where: { tokenHash: hashToken(token) },
+    where: { tokenHash: hashSessionToken(token) },
     select: {
       expiresAt: true,
       user: { select: authUserSelect },
@@ -50,7 +50,33 @@ export async function findUserBySessionToken(
 
 export async function deleteSessionByToken(token: string): Promise<void> {
   // deleteMany does not fail if the session is already gone.
-  await prisma.session.deleteMany({ where: { tokenHash: hashToken(token) } });
+  await prisma.session.deleteMany({ where: { tokenHash: hashSessionToken(token) } });
+}
+
+// Only metadata is returned. The session token and its database hash never leave the server.
+export async function listSessions(userId: string, currentToken: string) {
+  const sessions = await prisma.session.findMany({
+    where: { userId, expiresAt: { gt: new Date() } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, tokenHash: true, createdAt: true, expiresAt: true },
+  });
+  const currentHash = hashSessionToken(currentToken);
+  return sessions.map(({ tokenHash, ...session }) => ({
+    ...session,
+    isCurrent: tokenHash === currentHash,
+  }));
+}
+
+export async function deleteOtherSessions(userId: string, currentToken: string): Promise<number> {
+  const result = await prisma.session.deleteMany({
+    where: { userId, tokenHash: { not: hashSessionToken(currentToken) } },
+  });
+  return result.count;
+}
+
+export async function deleteAllSessions(userId: string): Promise<number> {
+  const result = await prisma.session.deleteMany({ where: { userId } });
+  return result.count;
 }
 
 export async function listActiveSessions(userId: string, currentToken: string) {
@@ -61,7 +87,7 @@ export async function listActiveSessions(userId: string, currentToken: string) {
     take: 50,
     select: { id: true, tokenHash: true, createdAt: true, expiresAt: true },
   });
-  const currentTokenHash = hashToken(currentToken);
+  const currentTokenHash = hashSessionToken(currentToken);
   return rows.map(({ tokenHash, ...session }) => ({
     ...session,
     isCurrent: tokenHash === currentTokenHash,
@@ -74,7 +100,7 @@ export async function revokeActiveSession(userId: string, sessionId: string, cur
       id: sessionId,
       userId,
       expiresAt: { gt: new Date() },
-      tokenHash: { not: hashToken(currentToken) },
+      tokenHash: { not: hashSessionToken(currentToken) },
     },
   });
   if (result.count !== 1) {
@@ -87,7 +113,7 @@ export async function revokeOtherActiveSessions(userId: string, currentToken: st
     where: {
       userId,
       expiresAt: { gt: new Date() },
-      tokenHash: { not: hashToken(currentToken) },
+      tokenHash: { not: hashSessionToken(currentToken) },
     },
   });
   return { revokedCount: result.count };

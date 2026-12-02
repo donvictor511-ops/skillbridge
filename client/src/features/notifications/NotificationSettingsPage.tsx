@@ -7,6 +7,7 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { useDeleteNotificationDevice, useNotificationSettings, useUpdateNotificationPreferences } from "./notificationsQueries";
 import type { NotificationPreferences } from "./notifications.types";
 import { browserPushSupported, currentBrowserDeviceLabel, enableBrowserPush, removeCurrentBrowserPush } from "./firebaseWeb";
+import { ComingSoon, SettingsFrame } from "../settings/SettingsFrame";
 
 const categories: Array<{ key: keyof Pick<NotificationPreferences, "postLikes" | "comments" | "mentions" | "messages" | "connections" | "groups" | "marketplace" | "platformUpdates">; label: string; description: string }> = [
   { key: "postLikes", label: "Likes", description: "Reactions to your posts" },
@@ -55,11 +56,19 @@ export function NotificationSettingsPage({ embedded = false }: { embedded?: bool
     finally { setBusy(false); }
   }
 
-  if (settings.isPending) return <Card className="flex justify-center py-12"><Spinner label="Loading notification settings" /></Card>;
-  if (settings.isError || !preferences) return <ErrorMessage title="Could not load notification settings" message="Please try again." onRetry={() => void settings.refetch()} />;
+  if (settings.isPending) {
+    const loading = <Card className="flex justify-center py-12"><Spinner label="Loading notification settings" /></Card>;
+    return embedded ? loading : <SettingsFrame section="notifications">{loading}</SettingsFrame>;
+  }
+  if (settings.isError || !preferences) {
+    const error = <ErrorMessage title="Could not load notification settings" message="Please try again." onRetry={() => void settings.refetch()} />;
+    return embedded ? error : <SettingsFrame section="notifications">{error}</SettingsFrame>;
+  }
 
   const content = <>
     {message ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{message}</p> : null}
+    <Card><h3 className="font-semibold text-navy">Email notifications</h3><p className="mt-2 text-sm text-muted">Control which SkillBridge updates are sent to your email address.</p><ComingSoon>Email delivery preferences are not configured yet.</ComingSoon></Card>
+    <Card><h3 className="font-semibold text-navy">Job recommendations</h3><p className="mt-2 text-sm text-muted">Choose whether to receive alerts when recommended roles match your profile.</p><ComingSoon>Job recommendation alerts are not available yet.</ComingSoon></Card>
     <Card>
       <h2 className="flex items-center gap-2 text-lg font-semibold text-navy"><BellRing className="h-5 w-5 text-brand" />Delivery</h2>
       <div className="mt-4 divide-y divide-line">
@@ -82,7 +91,7 @@ export function NotificationSettingsPage({ embedded = false }: { embedded?: bool
     </Card>
   </>;
   if (embedded) return <section className="space-y-6"><header><h2 className="text-xl font-bold text-navy">Notifications</h2><p className="mt-1 text-sm text-muted">Choose which updates SkillBridge sends and where they appear.</p></header>{content}</section>;
-  return <main className="min-h-screen bg-page px-4 py-8 sm:px-6"><div className="mx-auto max-w-3xl space-y-6"><header><p className="text-sm font-semibold uppercase tracking-wider text-brand">Your account</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">Notification settings</h1><p className="mt-2 text-sm text-muted">Choose which updates SkillBridge sends and where they appear.</p></header>{content}</div></main>;
+  return <SettingsFrame section="notifications">{content}</SettingsFrame>;
 }
 
 function PreferenceRow({ label, description, checked, disabled, onChange, actionLabel }: { label: string; description: string; checked: boolean; disabled: boolean; onChange: (value: boolean) => void; actionLabel?: string }) {

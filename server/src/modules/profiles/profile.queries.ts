@@ -23,6 +23,8 @@ async function findProfileRow(userId: string, workAudience: "owner" | "member" |
       avatarUrl: true,
       coverUrl: true,
       visibility: true,
+      connectionRequestsEnabled: true,
+      messagesFromConnectionsOnly: true,
       interests: true,
       goals: true,
       spokenLanguages: true,
@@ -223,6 +225,8 @@ export function toOwnerProfile(
   return {
     ...toPublicProfile(row, social),
     visibility: row.visibility,
+    connectionRequestsEnabled: row.connectionRequestsEnabled,
+    messagesFromConnectionsOnly: row.messagesFromConnectionsOnly,
     goals: row.goals,
     allowCommunityInvites: row.allowCommunityInvites,
     createdAt: row.createdAt.toISOString(),

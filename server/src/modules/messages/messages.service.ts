@@ -335,7 +335,7 @@ export async function createOrGetConversation(
         where: {
           id: input.userId,
           onboardedAt: { not: null },
-          profile: { is: { visibility: { in: ["public", "members"] } } },
+          profile: { is: { visibility: { in: ["public", "members"] }, messagesFromConnectionsOnly: false } },
         },
         select: { id: true },
       });
