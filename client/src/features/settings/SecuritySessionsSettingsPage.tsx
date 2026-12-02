@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router";
 import axios from "axios";
-import { KeyRound, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, MonitorSmartphone, ShieldCheck } from "lucide-react";
 import { paths } from "../../app/paths";
 import { authKeys } from "../auth/authQueries";
 import { profileRootKey } from "../../lib/queryKeys";
@@ -106,5 +106,14 @@ function SessionRow({ session }: { session: AccountSession }) {
 }
 
 function PasswordField({ name, label, autoComplete }: { name: string; label: string; autoComplete: string }) {
-  return <label className="grid gap-1.5 text-sm font-semibold text-ink">{label}<input required name={name} type="password" autoComplete={autoComplete} minLength={name === "currentPassword" ? undefined : 8} maxLength={128} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>;
+  const [visible, setVisible] = useState(false);
+  return <div className="grid gap-1.5 text-sm font-semibold text-ink">
+    <label htmlFor={name}>{label}</label>
+    <span className="relative block">
+      <input id={name} required name={name} type={visible ? "text" : "password"} autoComplete={autoComplete} minLength={name === "currentPassword" ? undefined : 8} maxLength={128} className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 pr-12 font-normal" />
+      <button type="button" onClick={() => setVisible((isVisible) => !isVisible)} aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`} aria-pressed={visible} className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-lg text-muted hover:bg-page hover:text-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+        {visible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+      </button>
+    </span>
+  </div>;
 }
