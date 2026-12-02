@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate } from "react-router";
 import type { RouteObject } from "react-router";
 import { paths } from "./paths";
 import { GuestRoute } from "../features/auth/GuestRoute";
@@ -25,7 +25,6 @@ import ConnectionsPage from "../pages/ConnectionsPage";
 import { PostsFeedPage } from "../features/posts/PostsFeedPage";
 import { SavedPostsPage } from "../features/posts/SavedPostsPage";
 import DashboardSettingsPage from "../pages/DashboardSettingsPage";
-import { NotificationSettingsPage } from "../features/notifications/NotificationSettingsPage";
 import { NotificationsPage } from "../features/notifications/NotificationsPage";
 import { MessagesPage } from "../features/messages/MessagesPage";
 import { CommunitiesPage } from "../features/communities/CommunitiesPage";
@@ -35,11 +34,6 @@ import { AiCareerPage } from "../features/ai/AiCareerPage";
 import { AdminDashboardPage } from "../features/admin/AdminDashboardPage";
 import { CommunityGuidelinesPage } from "../pages/CommunityGuidelinesPage";
 import { SearchPage } from "../features/search/SearchPage";
-import { AccountSettingsPage } from "../features/settings/AccountSettingsPage";
-import { PrivacySafetySettingsPage } from "../features/settings/PrivacySafetySettingsPage";
-import { SecuritySessionsSettingsPage } from "../features/settings/SecuritySessionsSettingsPage";
-import { PreferencesSettingsPage } from "../features/settings/PreferencesSettingsPage";
-import { DataAccountSettingsPage } from "../features/settings/DataAccountSettingsPage";
 
 // Developer tools: only available while running `npm run dev`.
 const developmentOnlyRoutes: RouteObject[] = import.meta.env.DEV
@@ -78,12 +72,12 @@ export const router = createBrowserRouter([
                 children: [
                   { path: paths.posts, element: <PostsFeedPage /> },
                   { path: paths.savedPosts, element: <SavedPostsPage /> },
-                  { path: paths.notificationSettings, element: <NotificationSettingsPage /> },
-                  { path: paths.settingsAccount, element: <AccountSettingsPage /> },
-                  { path: paths.settingsPrivacy, element: <PrivacySafetySettingsPage /> },
-                  { path: paths.settingsSecurity, element: <SecuritySessionsSettingsPage /> },
-                  { path: paths.settingsPreferences, element: <PreferencesSettingsPage /> },
-                  { path: paths.settingsData, element: <DataAccountSettingsPage /> },
+                  { path: paths.notificationSettings, element: <Navigate to={`${paths.dashboardSettings}?tab=notifications`} replace /> },
+                  { path: paths.settingsAccount, element: <Navigate to={`${paths.dashboardSettings}?tab=account`} replace /> },
+                  { path: paths.settingsPrivacy, element: <Navigate to={`${paths.dashboardSettings}?tab=privacy`} replace /> },
+                  { path: paths.settingsSecurity, element: <Navigate to={`${paths.dashboardSettings}?tab=security`} replace /> },
+                  { path: paths.settingsPreferences, element: <Navigate to={`${paths.dashboardSettings}?tab=preferences`} replace /> },
+                  { path: paths.settingsData, element: <Navigate to={`${paths.dashboardSettings}?tab=data`} replace /> },
                   { path: paths.notifications, element: <NotificationsPage /> },
                   { path: paths.dashboard, element: <DashboardPage /> },
                   { path: paths.dashboardSettings, element: <DashboardSettingsPage /> },
