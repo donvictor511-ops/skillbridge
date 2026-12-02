@@ -13,7 +13,7 @@ export interface OnboardingInput {
   project?: {
     title: string;
     description: string;
-    projectUrl?: string | null;
+    projectUrl?: string;
     skills: string[];
   };
 }

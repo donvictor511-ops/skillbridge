@@ -240,7 +240,9 @@ export function OnboardingWizard(): ReactElement {
         project: {
           title: showcaseDraft.projectTitle.trim(),
           description: showcaseDraft.projectDescription.trim(),
-          projectUrl: showcaseDraft.projectUrl.trim() || null,
+          ...(showcaseDraft.projectUrl.trim()
+            ? { projectUrl: showcaseDraft.projectUrl.trim() }
+            : {}),
           skills: showcaseDraft.projectSkills,
         },
       } : {}),
