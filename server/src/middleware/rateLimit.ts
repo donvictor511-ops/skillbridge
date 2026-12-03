@@ -71,10 +71,10 @@ function requestField(req: Request, field: string): string | null {
   return normalized.slice(0, 512);
 }
 
-export function createAuthRateLimit(scope: string, field: "email" | "token", limit: number, windowMs: number) {
+export function createAuthRateLimit(scope: string, field: "email" | "token" | "ip", limit: number, windowMs: number) {
   const store = createFixedWindowLimiter({ limit, windowMs });
   return (req: Request, res: Response, next: NextFunction): void => {
-    const identity = requestField(req, field) ?? req.ip ?? req.socket.remoteAddress ?? "unknown";
+    const identity = (field === "ip" ? null : requestField(req, field)) ?? req.ip ?? req.socket.remoteAddress ?? "unknown";
     const result = store.consume(hashIdentity(scope, identity));
     res.setHeader("RateLimit-Limit", limit);
     res.setHeader("RateLimit-Remaining", result.remaining);

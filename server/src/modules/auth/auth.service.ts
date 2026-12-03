@@ -11,6 +11,7 @@ import {
 import { createSession } from "./session.service";
 import type { CreatedSession } from "./session.service";
 import { notifyAdministrators } from "../notifications/notifications.service";
+import { createTwoFactorLoginChallenge, isTwoFactorEnabled } from "./twoFactor.service";
 
 // P2002 is Prisma's code for "unique constraint violated".
 // 23505 is PostgreSQL's own code for the same problem.
@@ -46,10 +47,9 @@ export async function registerUser(input: RegisterInput): Promise<AuthUser> {
   }
 }
 
-interface LoginResult {
-  user: AuthUser;
-  session: CreatedSession;
-}
+export type LoginResult =
+  | { user: AuthUser; session: CreatedSession }
+  | { twoFactorRequired: true; challengeToken: string };
 
 export async function loginUser(input: LoginInput): Promise<LoginResult> {
   const found = await prisma.user.findUnique({
@@ -74,6 +74,10 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
 
   if (found.suspendedAt) {
     throw new AppError(403, "ACCOUNT_SUSPENDED", `This account is suspended.${found.suspensionReason ? ` Reason: ${found.suspensionReason}` : ""} You can submit an appeal below.`);
+  }
+
+  if (await isTwoFactorEnabled(found.id)) {
+    return { twoFactorRequired: true, challengeToken: await createTwoFactorLoginChallenge(found.id) };
   }
 
   const session = await createSession(found.id);

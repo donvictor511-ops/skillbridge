@@ -2,16 +2,20 @@ import type { Request, Response } from "express";
 import { AppError } from "../../utils/appError";
 import {
   clearSessionCookie,
+  clearTwoFactorLoginChallengeCookie,
+  readTwoFactorLoginChallengeCookie,
   readSessionToken,
   setSessionCookie,
+  setTwoFactorLoginChallengeCookie,
 } from "./auth.cookies";
-import { accountAppealSchema, emailChangeConfirmationSchema, emailChangeRequestSchema, loginSchema, passwordChangeSchema, passwordResetRequestSchema, passwordResetSchema, registerSchema } from "./auth.schema";
+import { accountAppealSchema, emailChangeConfirmationSchema, emailChangeRequestSchema, loginSchema, passwordChangeSchema, passwordResetRequestSchema, passwordResetSchema, registerSchema, twoFactorCodeSchema, twoFactorDisableSchema, twoFactorLoginSchema, twoFactorSetupSchema } from "./auth.schema";
 import { loginUser, registerUser, submitAccountAppeal } from "./auth.service";
 import { createSession, deleteAllSessions, deleteOtherSessions, deleteSessionByToken, listSessions } from "./session.service";
 import { requestPasswordReset, resetPassword } from "./passwordReset.service";
-import { beginOAuth, completeOAuth, getOAuthAvailability, isOAuthProvider, oauthFailureUrl, oauthSuccessUrl } from "./oauth.service";
+import { beginOAuth, completeOAuth, getOAuthAvailability, isOAuthProvider, oauthFailureUrl, oauthSuccessUrl, oauthTwoFactorUrl } from "./oauth.service";
 import { changeAccountPassword, exportAccountData, getConnectedAccounts } from "./accountSettings.service";
 import { confirmEmailChange, requestEmailChange } from "./emailChange.service";
+import { beginTwoFactorSetup, disableTwoFactor, enableTwoFactor, getTwoFactorStatus, verifyTwoFactorLogin } from "./twoFactor.service";
 
 export function oauthProviders(_req: Request, res: Response): void {
   res.status(200).json({ data: getOAuthAvailability() });
@@ -28,6 +32,7 @@ export function startOAuth(req: Request, res: Response): void {
 }
 
 export async function finishOAuth(req: Request, res: Response): Promise<void> {
+  clearTwoFactorLoginChallengeCookie(res);
   const providerParam = req.params.provider;
   const provider = typeof providerParam === "string" ? providerParam : "";
   if (!isOAuthProvider(provider)) {
@@ -35,7 +40,13 @@ export async function finishOAuth(req: Request, res: Response): Promise<void> {
     return;
   }
   try {
-    await completeOAuth(req, res, provider);
+    const challengeToken = await completeOAuth(req, res, provider);
+    if (challengeToken) {
+      setTwoFactorLoginChallengeCookie(res, challengeToken);
+      res.setHeader("Cache-Control", "no-store");
+      res.redirect(302, oauthTwoFactorUrl());
+      return;
+    }
     res.redirect(302, oauthSuccessUrl());
   } catch {
     // Avoid putting provider error details, access tokens, or account data in
@@ -52,6 +63,7 @@ export async function register(req: Request, res: Response): Promise<void> {
   const user = await registerUser(input);
 
   // A new account starts logged in, like most websites.
+  clearTwoFactorLoginChallengeCookie(res);
   const session = await createSession(user.id);
   setSessionCookie(res, session.token, session.expiresAt);
 
@@ -61,10 +73,27 @@ export async function register(req: Request, res: Response): Promise<void> {
 export async function login(req: Request, res: Response): Promise<void> {
   const input = loginSchema.parse(req.body);
 
-  const { user, session } = await loginUser(input);
+  const result = await loginUser(input);
+  if ("twoFactorRequired" in result) {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.status(202).json({ data: result });
+    return;
+  }
 
-  setSessionCookie(res, session.token, session.expiresAt);
-  res.status(200).json({ data: { user } });
+  clearTwoFactorLoginChallengeCookie(res);
+  setSessionCookie(res, result.session.token, result.session.expiresAt);
+  res.status(200).json({ data: { user: result.user } });
+}
+
+export async function verifyTwoFactorLoginHandler(req: Request, res: Response): Promise<void> {
+  const input = twoFactorLoginSchema.parse(req.body);
+  const challengeToken = input.challengeToken ?? readTwoFactorLoginChallengeCookie(req);
+  if (!challengeToken) throw new AppError(400, "TWO_FACTOR_CHALLENGE_INVALID", "This sign-in challenge is invalid or expired. Log in again.");
+  const result = await verifyTwoFactorLogin(challengeToken, input.code);
+  setSessionCookie(res, result.session.token, result.session.expiresAt);
+  clearTwoFactorLoginChallengeCookie(res);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { user: result.user } });
 }
 
 export async function accountAppeal(req: Request, res: Response): Promise<void> {
@@ -160,6 +189,35 @@ export async function confirmEmailChangeHandler(req: Request, res: Response): Pr
   await confirmEmailChange(req.user.id, input.token);
   res.setHeader("Cache-Control", "private, no-store");
   res.status(200).json({ data: { message: "Your account email has been updated." } });
+}
+
+export async function twoFactorStatus(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: await getTwoFactorStatus(req.user.id) });
+}
+
+export async function startTwoFactorSetupHandler(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const input = twoFactorSetupSchema.parse(req.body);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: await beginTwoFactorSetup(req.user.id, input.currentPassword) });
+}
+
+export async function enableTwoFactorHandler(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const input = twoFactorCodeSchema.parse(req.body);
+  const recoveryCodes = await enableTwoFactor(req.user.id, input.code);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { enabled: true, recoveryCodes } });
+}
+
+export async function disableTwoFactorHandler(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const input = twoFactorDisableSchema.parse(req.body);
+  await disableTwoFactor(req.user.id, input.currentPassword, input.code);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { enabled: false } });
 }
 
 export async function connectedAccounts(req: Request, res: Response): Promise<void> {

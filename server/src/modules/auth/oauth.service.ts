@@ -9,6 +9,7 @@ import { createSession } from "./session.service";
 import type { CreatedSession } from "./session.service";
 import { setSessionCookie } from "./auth.cookies";
 import { AuthProvider } from "../../generated/prisma/enums";
+import { createTwoFactorLoginChallenge, isTwoFactorEnabled } from "./twoFactor.service";
 
 export type OAuthProviderName = "google" | "linkedin" | "github";
 
@@ -74,7 +75,7 @@ export async function completeOAuth(
   req: Request,
   res: Response,
   provider: OAuthProviderName,
-): Promise<void> {
+): Promise<string | null> {
   const cookieName = getStateCookieName(provider);
   const savedState: unknown = req.cookies?.[cookieName];
   const returnedState = typeof req.query.state === "string" ? req.query.state : "";
@@ -98,8 +99,13 @@ export async function completeOAuth(
     throw new AppError(403, "ACCOUNT_SUSPENDED", "This account is suspended. Contact SkillBridge support.");
   }
 
+  if (await isTwoFactorEnabled(user.id)) {
+    return createTwoFactorLoginChallenge(user.id);
+  }
+
   const session = await createSession(user.id);
   setSessionCookie(res, session.token, session.expiresAt);
+  return null;
 }
 
 export function oauthFailureUrl(provider: OAuthProviderName): string {
@@ -110,6 +116,12 @@ export function oauthFailureUrl(provider: OAuthProviderName): string {
 
 export function oauthSuccessUrl(): string {
   return new URL("/", env.clientOrigin).toString();
+}
+
+export function oauthTwoFactorUrl(): string {
+  const url = new URL("/login", env.clientOrigin);
+  url.searchParams.set("twoFactor", "required");
+  return url.toString();
 }
 
 function getProviderConfig(provider: OAuthProviderName): ProviderConfig {

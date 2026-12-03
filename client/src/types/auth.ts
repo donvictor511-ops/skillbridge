@@ -20,3 +20,10 @@ export interface Credentials {
   email: string;
   password: string;
 }
+
+export interface TwoFactorLoginChallenge {
+  twoFactorRequired: true;
+  challengeToken: string;
+}
+
+export type LoginResult = AuthUser | TwoFactorLoginChallenge;

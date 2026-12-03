@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent, ReactElement } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { paths } from "../../app/paths";
 import { Button, ErrorMessage, Input } from "../../components/ui";
 import { getApiErrorInfo } from "../../lib/apiError";
 import { focusFirstInvalidField } from "../../lib/forms";
-import { useLogin } from "./authQueries";
+import { useLogin, useVerifyTwoFactorLogin } from "./authQueries";
 import { AccountAppealForm } from "./AccountAppealForm";
 import { loginFormSchema, toFieldErrors } from "./authSchemas";
 import { PasswordField } from "./PasswordField";
@@ -14,14 +14,31 @@ type FieldErrors = Record<string, string>;
 
 const FIELD_ORDER = ["email", "password"] as const;
 
-export function LoginForm(): ReactElement {
+export function LoginForm({ onTwoFactorChallengeChange }: { onTwoFactorChallengeChange?: (active: boolean) => void } = {}): ReactElement {
   const loginMutation = useLogin();
+  const twoFactorMutation = useVerifyTwoFactorLogin();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const oauthChallengeRequired = searchParams.get("twoFactor") === "required";
+  const [oauthCookieChallenge, setOauthCookieChallenge] = useState(oauthChallengeRequired);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [authenticatorCode, setAuthenticatorCode] = useState("");
 
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [suspendedLogin, setSuspendedLogin] = useState<{ email: string; password: string } | null>(null);
+
+  useEffect(() => {
+    if (!oauthChallengeRequired) return;
+    setOauthCookieChallenge(true);
+    onTwoFactorChallengeChange?.(true);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("twoFactor");
+      return next;
+    }, { replace: true });
+  }, [oauthChallengeRequired, onTwoFactorChallengeChange, setSearchParams]);
 
   // When the user edits a field, its old error no longer applies.
   function clearFieldError(field: string): void {
@@ -52,6 +69,13 @@ export function LoginForm(): ReactElement {
     // 2. Ask the server. On success, the cached user changes and
     //    GuestRoute sends the person to the right page.
     loginMutation.mutate(result.data, {
+      onSuccess: (response) => {
+        if ("twoFactorRequired" in response) {
+          setChallengeToken(response.challengeToken);
+          setFormError(null);
+          onTwoFactorChallengeChange?.(true);
+        }
+      },
       onError: (error: unknown) => {
         const info = getApiErrorInfo(error);
         if (info.code === "ACCOUNT_SUSPENDED") setSuspendedLogin(result.data);
@@ -62,6 +86,41 @@ export function LoginForm(): ReactElement {
         focusFirstInvalidField(info.fieldErrors, FIELD_ORDER, "login");
       },
     });
+  }
+
+  function handleTwoFactorSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (!challengeToken && !oauthCookieChallenge) return;
+    setFormError(null);
+    twoFactorMutation.mutate({ ...(challengeToken ? { challengeToken } : {}), code: authenticatorCode.trim() }, {
+      onError: (error: unknown) => setFormError(getApiErrorInfo(error).message),
+    });
+  }
+
+  if (challengeToken || oauthCookieChallenge) {
+    return <form onSubmit={handleTwoFactorSubmit} className="space-y-5">
+      {formError ? <ErrorMessage title="Could not verify your sign-in" message={formError} /> : null}
+      <p className="text-sm text-muted">Enter the 6-digit code from your authenticator app, or use one of your recovery codes.</p>
+      <Input
+        id="login-two-factor-code"
+        name="twoFactorCode"
+        type="text"
+        label="Authenticator or recovery code"
+        autoComplete="one-time-code"
+        autoCapitalize="characters"
+        spellCheck={false}
+        required
+        maxLength={32}
+        value={authenticatorCode}
+        onChange={(event) => { setAuthenticatorCode(event.target.value); setFormError(null); }}
+      />
+      <Button type="submit" fullWidth loading={twoFactorMutation.isPending}>
+        {twoFactorMutation.isPending ? "Verifying…" : "Verify and log in"}
+      </Button>
+      <button type="button" onClick={() => { setChallengeToken(null); setOauthCookieChallenge(false); setAuthenticatorCode(""); setFormError(null); onTwoFactorChallengeChange?.(false); }} className="w-full rounded-control py-2 text-sm font-semibold text-brand hover:underline">
+        Use a different sign-in method
+      </button>
+    </form>;
   }
 
   return (

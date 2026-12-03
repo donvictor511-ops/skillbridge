@@ -6,6 +6,7 @@ import {
   login,
   logout,
   register,
+  verifyTwoFactorLogin,
 } from "../../services/authService";
 
 // One place for the cache key, so every file refers to the same data.
@@ -36,10 +37,18 @@ export function useLogin() {
 
   return useMutation({
     mutationFn: login,
-    onSuccess: (user) => {
+    onSuccess: (result) => {
       // Remember the user right away. GuestRoute then redirects by itself.
-      queryClient.setQueryData(authKeys.me, user);
+      if ("id" in result) queryClient.setQueryData(authKeys.me, result);
     },
+  });
+}
+
+export function useVerifyTwoFactorLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: verifyTwoFactorLogin,
+    onSuccess: (user) => queryClient.setQueryData(authKeys.me, user),
   });
 }
 

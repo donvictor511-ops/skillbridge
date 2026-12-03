@@ -26,6 +26,17 @@ export interface Env {
   firebaseWeb: { apiKey: string; authDomain: string; projectId: string; appId: string; messagingSenderId: string } | null;
   firebaseVapidKey?: string;
   firebaseDeviceTokenEncryptionKey: Buffer | null;
+  twoFactorEncryptionKey: Buffer | null;
+}
+
+function readOptionalBase64Key(name: string, value: string | undefined): Buffer | null {
+  const encoded = value?.trim();
+  if (!encoded) return null;
+  const key = Buffer.from(encoded, "base64");
+  if (key.length !== 32 || key.toString("base64").replace(/=+$/, "") !== encoded.replace(/=+$/, "")) {
+    throw new Error(`${name} must be a base64-encoded 32-byte key.`);
+  }
+  return key;
 }
 
 function readNodeEnv(value: string | undefined): NodeEnv {
@@ -116,4 +127,5 @@ export const env: Env = {
     const key = Buffer.from(value, "base64");
     return key.length === 32 ? key : null;
   })(),
+  twoFactorEncryptionKey: readOptionalBase64Key("TWO_FACTOR_ENCRYPTION_KEY", process.env.TWO_FACTOR_ENCRYPTION_KEY),
 };

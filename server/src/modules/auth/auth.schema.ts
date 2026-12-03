@@ -72,6 +72,23 @@ export const emailChangeConfirmationSchema = z.object({
   token: z.string().min(40).max(200),
 });
 
+export const twoFactorSetupSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password.").max(PASSWORD_MAX_LENGTH),
+});
+
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().min(6).max(32),
+});
+
+export const twoFactorDisableSchema = twoFactorSetupSchema.extend({
+  code: z.string().trim().min(6).max(32),
+});
+
+export const twoFactorLoginSchema = z.object({
+  challengeToken: z.string().min(40).max(200).optional(),
+  code: z.string().trim().min(6).max(32),
+});
+
 // TypeScript types created FROM the schemas, so they can never disagree.
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

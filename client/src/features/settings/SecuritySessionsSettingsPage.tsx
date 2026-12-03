@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import axios from "axios";
 import { Eye, EyeOff, KeyRound, MonitorSmartphone, ShieldCheck } from "lucide-react";
 import { paths } from "../../app/paths";
@@ -9,9 +9,9 @@ import { authKeys } from "../auth/authQueries";
 import { profileRootKey } from "../../lib/queryKeys";
 import { Card } from "../../components/ui/Card";
 import { Spinner } from "../../components/ui/Spinner";
-import { changePassword, getAccountSessions, signOutAllSessions, signOutOtherSessions } from "./settingsService";
-import { ComingSoon, SettingsFrame } from "./SettingsFrame";
-import type { AccountSession } from "./settingsService";
+import { changePassword, disableTwoFactor, enableTwoFactor, getAccountSessions, getTwoFactorStatus, signOutAllSessions, signOutOtherSessions, startTwoFactorSetup } from "./settingsService";
+import { SettingsFrame } from "./SettingsFrame";
+import type { AccountSession, TwoFactorSetupDetails } from "./settingsService";
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -21,6 +21,7 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const sessions = useQuery({ queryKey: ["settings", "sessions"], queryFn: getAccountSessions, retry: false });
+  const twoFactor = useQuery({ queryKey: ["settings", "two-factor"], queryFn: getTwoFactorStatus, retry: false });
   const revokeOthers = useMutation({ mutationFn: signOutOtherSessions, onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", "sessions"] }) });
   const revokeAll = useMutation({ mutationFn: signOutAllSessions, onSuccess: () => {
     queryClient.setQueryData(authKeys.me, null);
@@ -31,6 +32,9 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
   const passwordMutation = useMutation({ mutationFn: changePassword, onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", "sessions"] }) });
   const [sessionMessage, setSessionMessage] = useState<string | null>(null);
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const [twoFactorMessage, setTwoFactorMessage] = useState<string | null>(null);
+  const [setupDetails, setSetupDetails] = useState<TwoFactorSetupDetails | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
   async function submitPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,6 +71,63 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
     catch { setSessionMessage("Could not sign out all devices. Please try again."); }
   }
 
+  async function startTwoFactor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setTwoFactorMessage(null);
+    try {
+      const details = await startTwoFactorSetup(String(form.get("twoFactorSetupPassword") ?? ""));
+      setSetupDetails(details);
+      setTwoFactorMessage("Setup started. Add this key to your authenticator app, then enter its current code.");
+    } catch (error) {
+      setTwoFactorMessage(readApiMessage(error, "Could not start two-factor setup. Check your password and try again."));
+    }
+  }
+
+  async function finishTwoFactorSetup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setTwoFactorMessage(null);
+    try {
+      const result = await enableTwoFactor(String(form.get("twoFactorSetupCode") ?? "").trim());
+      setRecoveryCodes(result.recoveryCodes);
+      setSetupDetails(null);
+      setTwoFactorMessage("Two-factor authentication is enabled. Save your recovery codes now; they will only be shown once.");
+      await queryClient.invalidateQueries({ queryKey: ["settings", "two-factor"] });
+    } catch (error) {
+      setTwoFactorMessage(readApiMessage(error, "Could not verify that code. Check the code and try again."));
+    }
+  }
+
+  async function turnOffTwoFactor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setTwoFactorMessage(null);
+    try {
+      await disableTwoFactor({
+        currentPassword: String(form.get("twoFactorDisablePassword") ?? ""),
+        code: String(form.get("twoFactorDisableCode") ?? "").trim(),
+      });
+      setRecoveryCodes(null);
+      setSetupDetails(null);
+      setTwoFactorMessage("Two-factor authentication is disabled.");
+      form.reset();
+      await queryClient.invalidateQueries({ queryKey: ["settings", "two-factor"] });
+    } catch (error) {
+      setTwoFactorMessage(readApiMessage(error, "Could not disable two-factor authentication. Check your password and code."));
+    }
+  }
+
+  async function copyRecoveryCodes() {
+    if (!recoveryCodes) return;
+    try {
+      await navigator.clipboard.writeText(recoveryCodes.join("\n"));
+      setTwoFactorMessage("Recovery codes copied. Store them somewhere safe.");
+    } catch {
+      setTwoFactorMessage("Copy was blocked by this browser. Select and copy the codes manually.");
+    }
+  }
+
   return <SettingsFrame section="security" embedded={embedded}>
     {sessionMessage ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{sessionMessage}</p> : null}
     <Card>
@@ -90,7 +151,41 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
 
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><ShieldCheck className="h-5 w-5 text-brand" />Two-factor authentication</h3>
-      <ComingSoon>Two-factor authentication and detailed login history are not available yet.</ComingSoon>
+      <p className="mt-2 text-sm text-muted">Use an authenticator app for an extra sign-in step. Recovery codes let you sign in if you lose access to the app.</p>
+      <p className="mt-1 text-sm text-muted">Setup asks for your account password. If you only sign in with Google, GitHub, or LinkedIn, <Link to={paths.forgotPassword} className="font-semibold text-brand hover:underline">set a password first</Link>.</p>
+      {twoFactorMessage ? <p role="status" className="mt-3 rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{twoFactorMessage}</p> : null}
+      {twoFactor.isPending ? <div className="mt-4"><Spinner label="Loading two-factor status" /></div> : null}
+      {twoFactor.isError ? <p role="alert" className="mt-3 text-sm text-danger-strong">Could not load two-factor status.</p> : null}
+      {twoFactor.data?.enabled ? <>
+        <p className="mt-4 text-sm font-semibold text-success-strong">Two-factor authentication is on.</p>
+        <p className="mt-1 text-sm text-muted">{twoFactor.data.recoveryCodesRemaining} recovery code{twoFactor.data.recoveryCodesRemaining === 1 ? "" : "s"} remaining.</p>
+        <form onSubmit={(event) => void turnOffTwoFactor(event)} className="mt-4 grid gap-3 sm:max-w-lg">
+          <PasswordField name="twoFactorDisablePassword" label="Current password" autoComplete="current-password" />
+          <label className="grid gap-1.5 text-sm font-semibold text-ink">Authenticator or recovery code<input required name="twoFactorDisableCode" autoComplete="one-time-code" maxLength={32} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
+          <button type="submit" disabled={twoFactor.isFetching} className="min-h-10 justify-self-start rounded-lg border border-danger/40 px-4 py-2 text-sm font-semibold text-danger-strong hover:bg-danger/10 disabled:opacity-50">Turn off two-factor authentication</button>
+        </form>
+      </> : null}
+      {twoFactor.data && !twoFactor.data.enabled && !twoFactor.data.setupAvailable ? <p className="mt-4 text-sm text-muted">Two-factor setup is temporarily unavailable. Please contact SkillBridge support.</p> : null}
+      {twoFactor.data && !twoFactor.data.enabled && twoFactor.data.setupAvailable && !setupDetails ? <form onSubmit={(event) => void startTwoFactor(event)} className="mt-4 grid gap-3 sm:max-w-lg">
+        <label className="grid gap-1.5 text-sm font-semibold text-ink">Confirm your current password<input required name="twoFactorSetupPassword" type="password" autoComplete="current-password" maxLength={128} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
+        <button type="submit" className="min-h-10 justify-self-start rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">Set up authenticator app</button>
+      </form> : null}
+      {setupDetails ? <div className="mt-4 space-y-4 rounded-xl border border-line bg-page p-4">
+        <p className="text-sm text-ink">In your authenticator app, add a time-based account using this setup key. It expires {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(setupDetails.expiresAt))}.</p>
+        <code className="block break-all rounded-lg bg-surface p-3 text-sm font-semibold tracking-wider text-navy">{setupDetails.secret}</code>
+        <a href={setupDetails.otpauthUrl} className="inline-flex min-h-10 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-brand hover:bg-brand/5">Open in authenticator app</a>
+        <form onSubmit={(event) => void finishTwoFactorSetup(event)} className="grid gap-3 sm:max-w-lg">
+          <label className="grid gap-1.5 text-sm font-semibold text-ink">Enter the current 6-digit code<input required name="twoFactorSetupCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
+          <button type="submit" className="min-h-10 justify-self-start rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">Verify and enable</button>
+        </form>
+      </div> : null}
+      {recoveryCodes ? <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+        <p className="font-semibold text-navy">Save these recovery codes</p>
+        <p className="mt-1 text-sm text-muted">Each code works once. SkillBridge cannot show them again after you leave this screen.</p>
+        <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm text-ink sm:grid-cols-3">{recoveryCodes.map((code) => <li key={code} className="rounded-lg bg-surface px-2 py-1.5">{code}</li>)}</ul>
+        <button type="button" onClick={() => void copyRecoveryCodes()} className="mt-3 min-h-9 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-page">Copy recovery codes</button>
+        <button type="button" onClick={() => setRecoveryCodes(null)} className="ml-2 mt-3 min-h-9 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-surface">Done</button>
+      </div> : null}
     </Card>
 
     <Card className="border-danger/30">
@@ -116,4 +211,9 @@ function PasswordField({ name, label, autoComplete }: { name: string; label: str
       </button>
     </span>
   </div>;
+}
+
+function readApiMessage(error: unknown, fallback: string): string {
+  const message = axios.isAxiosError(error) ? error.response?.data?.error?.message : null;
+  return typeof message === "string" ? message : fallback;
 }

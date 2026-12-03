@@ -1,6 +1,6 @@
 import axios from "axios";
 import type { ApiSuccessResponse } from "../types/api";
-import type { AuthUser, Credentials } from "../types/auth";
+import type { AuthUser, Credentials, LoginResult, TwoFactorLoginChallenge } from "../types/auth";
 import { apiClient } from "./apiClient";
 
 interface UserResponseData {
@@ -23,11 +23,17 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   }
 }
 
-export async function login(credentials: Credentials): Promise<AuthUser> {
-  const response = await apiClient.post<ApiSuccessResponse<UserResponseData>>(
+export async function login(credentials: Credentials): Promise<LoginResult> {
+  const response = await apiClient.post<ApiSuccessResponse<UserResponseData | TwoFactorLoginChallenge>>(
     "/auth/login",
     credentials,
   );
+  const data = response.data.data;
+  return "user" in data ? data.user : data;
+}
+
+export async function verifyTwoFactorLogin(input: { challengeToken?: string; code: string }): Promise<AuthUser> {
+  const response = await apiClient.post<ApiSuccessResponse<UserResponseData>>("/auth/two-factor/login/verify", input);
   return response.data.data.user;
 }
 

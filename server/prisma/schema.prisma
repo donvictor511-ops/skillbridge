@@ -286,6 +286,8 @@ model User {
   sessions                Session[]
   passwordResetTokens     PasswordResetToken[]
   emailChangeTokens       EmailChangeToken[]
+  twoFactor               UserTwoFactor?
+  twoFactorLoginChallenges TwoFactorLoginChallenge[]
   authIdentities          AuthIdentity[]
   profile                 Profile?
   skills                  UserSkill[]
@@ -658,6 +660,45 @@ model EmailChangeToken {
   @@index([userId, createdAt])
   @@index([newEmail])
   @@map("email_change_tokens")
+}
+
+model UserTwoFactor {
+  userId                 String                    @id @map("user_id") @db.Uuid
+  secretEncrypted        String?                   @map("secret_encrypted")
+  pendingSecretEncrypted String?                   @map("pending_secret_encrypted")
+  pendingExpiresAt       DateTime?                 @map("pending_expires_at")
+  enabledAt              DateTime?                 @map("enabled_at")
+  lastAcceptedStep       BigInt?                   @map("last_accepted_step")
+  createdAt              DateTime                  @default(now()) @map("created_at")
+  updatedAt              DateTime                  @updatedAt @map("updated_at")
+  user                   User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryCodes          TwoFactorRecoveryCode[]
+
+  @@map("user_two_factors")
+}
+
+model TwoFactorRecoveryCode {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  codeHash  String        @unique @map("code_hash")
+  usedAt    DateTime?     @map("used_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+  factor    UserTwoFactor @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+  @@map("two_factor_recovery_codes")
+}
+
+model TwoFactorLoginChallenge {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  createdAt DateTime @default(now()) @map("created_at")
+  expiresAt DateTime @map("expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("two_factor_login_challenges")
 }
 
 model Profile {

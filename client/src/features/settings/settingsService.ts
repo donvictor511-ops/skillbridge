@@ -49,6 +49,38 @@ export async function confirmEmailChange(token: string): Promise<{ message: stri
   return response.data.data;
 }
 
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesRemaining: number;
+  setupAvailable: boolean;
+}
+
+export interface TwoFactorSetupDetails {
+  secret: string;
+  otpauthUrl: string;
+  expiresAt: string;
+}
+
+export async function getTwoFactorStatus(): Promise<TwoFactorStatus> {
+  const response = await apiClient.get<ApiSuccessResponse<TwoFactorStatus>>("/auth/two-factor/status");
+  return response.data.data;
+}
+
+export async function startTwoFactorSetup(currentPassword: string): Promise<TwoFactorSetupDetails> {
+  const response = await apiClient.post<ApiSuccessResponse<TwoFactorSetupDetails>>("/auth/two-factor/setup", { currentPassword });
+  return response.data.data;
+}
+
+export async function enableTwoFactor(code: string): Promise<{ enabled: true; recoveryCodes: string[] }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ enabled: true; recoveryCodes: string[] }>>("/auth/two-factor/enable", { code });
+  return response.data.data;
+}
+
+export async function disableTwoFactor(input: { currentPassword: string; code: string }): Promise<void> {
+  await apiClient.post("/auth/two-factor/disable", input);
+}
+
 export async function getConnectedAccounts(): Promise<ConnectedAccount[]> {
   const response = await apiClient.get<ApiSuccessResponse<{ accounts: ConnectedAccount[] }>>("/auth/connected-accounts");
   return response.data.data.accounts;

@@ -1,11 +1,14 @@
+import { useState } from "react";
 import type { ReactElement } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { paths } from "../app/paths";
 import { AuthCard } from "../features/auth/AuthCard";
 import { LoginForm } from "../features/auth/LoginForm";
 import { SocialAuthButtons } from "../features/auth/SocialAuthButtons";
 
 export default function LoginPage(): ReactElement {
+  const [searchParams] = useSearchParams();
+  const [awaitingTwoFactor, setAwaitingTwoFactor] = useState(() => searchParams.get("twoFactor") === "required");
   return (
     <AuthCard
       title="Welcome back"
@@ -23,8 +26,8 @@ export default function LoginPage(): ReactElement {
       }
     >
       <>
-        <LoginForm />
-        <SocialAuthButtons />
+        <LoginForm onTwoFactorChallengeChange={setAwaitingTwoFactor} />
+        {!awaitingTwoFactor ? <SocialAuthButtons /> : null}
       </>
     </AuthCard>
   );
