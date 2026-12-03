@@ -66,6 +66,12 @@ export const passwordChangeSchema = z.object({
     .refine((value) => !isCommonPassword(value), "This password is too simple. Avoid repeated characters, sequences, and keyboard patterns."),
 });
 
+export const emailChangeRequestSchema = z.object({ email: emailSchema });
+
+export const emailChangeConfirmationSchema = z.object({
+  token: z.string().min(40).max(200),
+});
+
 // TypeScript types created FROM the schemas, so they can never disagree.
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -73,3 +79,5 @@ export type AccountAppealInput = z.infer<typeof accountAppealSchema>;
 export type PasswordResetRequestInput = z.infer<typeof passwordResetRequestSchema>;
 export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
 export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
+export type EmailChangeRequestInput = z.infer<typeof emailChangeRequestSchema>;
+export type EmailChangeConfirmationInput = z.infer<typeof emailChangeConfirmationSchema>;

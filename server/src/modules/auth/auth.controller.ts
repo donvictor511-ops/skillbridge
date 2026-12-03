@@ -5,12 +5,13 @@ import {
   readSessionToken,
   setSessionCookie,
 } from "./auth.cookies";
-import { accountAppealSchema, loginSchema, passwordChangeSchema, passwordResetRequestSchema, passwordResetSchema, registerSchema } from "./auth.schema";
+import { accountAppealSchema, emailChangeConfirmationSchema, emailChangeRequestSchema, loginSchema, passwordChangeSchema, passwordResetRequestSchema, passwordResetSchema, registerSchema } from "./auth.schema";
 import { loginUser, registerUser, submitAccountAppeal } from "./auth.service";
 import { createSession, deleteAllSessions, deleteOtherSessions, deleteSessionByToken, listSessions } from "./session.service";
 import { requestPasswordReset, resetPassword } from "./passwordReset.service";
 import { beginOAuth, completeOAuth, getOAuthAvailability, isOAuthProvider, oauthFailureUrl, oauthSuccessUrl } from "./oauth.service";
 import { changeAccountPassword, exportAccountData, getConnectedAccounts } from "./accountSettings.service";
+import { confirmEmailChange, requestEmailChange } from "./emailChange.service";
 
 export function oauthProviders(_req: Request, res: Response): void {
   res.status(200).json({ data: getOAuthAvailability() });
@@ -143,6 +144,22 @@ export async function changePasswordHandler(req: Request, res: Response): Promis
   const result = await changeAccountPassword(req.user.id, token, input.currentPassword, input.newPassword);
   res.setHeader("Cache-Control", "private, no-store");
   res.status(200).json({ data: { message: "Password updated.", ...result } });
+}
+
+export async function requestEmailChangeHandler(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const input = emailChangeRequestSchema.parse(req.body);
+  await requestEmailChange(req.user.id, input.email);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { message: "A verification link was sent to the new email address." } });
+}
+
+export async function confirmEmailChangeHandler(req: Request, res: Response): Promise<void> {
+  if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Please log in to continue.");
+  const input = emailChangeConfirmationSchema.parse(req.body);
+  await confirmEmailChange(req.user.id, input.token);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({ data: { message: "Your account email has been updated." } });
 }
 
 export async function connectedAccounts(req: Request, res: Response): Promise<void> {

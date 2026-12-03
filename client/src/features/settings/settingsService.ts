@@ -39,6 +39,16 @@ export async function changePassword(input: { currentPassword: string; newPasswo
   return response.data.data;
 }
 
+export async function requestEmailChange(email: string): Promise<{ message: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ message: string }>>("/auth/email/change/request", { email });
+  return response.data.data;
+}
+
+export async function confirmEmailChange(token: string): Promise<{ message: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ message: string }>>("/auth/email/change/confirm", { token });
+  return response.data.data;
+}
+
 export async function getConnectedAccounts(): Promise<ConnectedAccount[]> {
   const response = await apiClient.get<ApiSuccessResponse<{ accounts: ConnectedAccount[] }>>("/auth/connected-accounts");
   return response.data.data.accounts;
