@@ -101,7 +101,8 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
 
   async function turnOffTwoFactor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setTwoFactorMessage(null);
     try {
       await disableTwoFactor({
@@ -111,7 +112,7 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
       setRecoveryCodes(null);
       setSetupDetails(null);
       setTwoFactorMessage("Two-factor authentication is disabled.");
-      form.reset();
+      formElement.reset();
       await queryClient.invalidateQueries({ queryKey: ["settings", "two-factor"] });
     } catch (error) {
       setTwoFactorMessage(readApiMessage(error, "Could not disable two-factor authentication. Check your password and code."));
