@@ -6,6 +6,7 @@ import { Button, ErrorMessage, Input } from "../../components/ui";
 import { getApiErrorInfo } from "../../lib/apiError";
 import { focusFirstInvalidField } from "../../lib/forms";
 import { useLogin, useVerifyTwoFactorLogin } from "./authQueries";
+import { getTwoFactorLoginChallenge, resendTwoFactorLoginSms } from "../../services/authService";
 import { AccountAppealForm } from "./AccountAppealForm";
 import { loginFormSchema, toFieldErrors } from "./authSchemas";
 import { PasswordField } from "./PasswordField";
@@ -21,6 +22,10 @@ export function LoginForm({ onTwoFactorChallengeChange }: { onTwoFactorChallenge
   const oauthChallengeRequired = searchParams.get("twoFactor") === "required";
   const [oauthCookieChallenge, setOauthCookieChallenge] = useState(oauthChallengeRequired);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [twoFactorMethod, setTwoFactorMethod] = useState<"authenticator" | "sms">("authenticator");
+  const [maskedPhone, setMaskedPhone] = useState<string | null>(null);
+  const [resendingSms, setResendingSms] = useState(false);
+  const [smsNotice, setSmsNotice] = useState<string | null>(null);
   const [authenticatorCode, setAuthenticatorCode] = useState("");
 
   const [email, setEmail] = useState<string>("");
@@ -31,8 +36,15 @@ export function LoginForm({ onTwoFactorChallengeChange }: { onTwoFactorChallenge
 
   useEffect(() => {
     if (!oauthChallengeRequired) return;
-    setOauthCookieChallenge(true);
     onTwoFactorChallengeChange?.(true);
+    void getTwoFactorLoginChallenge()
+      .then((info) => {
+        setTwoFactorMethod(info.method);
+        setMaskedPhone(info.maskedPhone);
+      })
+      .catch(() => {
+        // Keep generic prompt if challenge metadata is unavailable.
+      });
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.delete("twoFactor");
@@ -72,6 +84,9 @@ export function LoginForm({ onTwoFactorChallengeChange }: { onTwoFactorChallenge
       onSuccess: (response) => {
         if ("twoFactorRequired" in response) {
           setChallengeToken(response.challengeToken);
+          setTwoFactorMethod(response.method);
+          setMaskedPhone(response.maskedPhone);
+          setSmsNotice(null);
           setFormError(null);
           onTwoFactorChallengeChange?.(true);
         }
@@ -97,15 +112,37 @@ export function LoginForm({ onTwoFactorChallengeChange }: { onTwoFactorChallenge
     });
   }
 
+  async function handleResendSms(): Promise<void> {
+    if (!challengeToken && !oauthCookieChallenge) return;
+    setFormError(null);
+    setSmsNotice(null);
+    setResendingSms(true);
+    try {
+      const result = await resendTwoFactorLoginSms(challengeToken ?? undefined);
+      setMaskedPhone(result.maskedPhone);
+      setSmsNotice(`A new 6-digit SMS code was sent to ${result.maskedPhone}.`);
+    } catch (error: unknown) {
+      setFormError(getApiErrorInfo(error).message);
+    } finally {
+      setResendingSms(false);
+    }
+  }
+
   if (challengeToken || oauthCookieChallenge) {
+    const isSms = twoFactorMethod === "sms";
     return <form onSubmit={handleTwoFactorSubmit} className="space-y-5">
       {formError ? <ErrorMessage title="Could not verify your sign-in" message={formError} /> : null}
-      <p className="text-sm text-muted">Enter the 6-digit code from your authenticator app, or use one of your recovery codes.</p>
+      {smsNotice ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{smsNotice}</p> : null}
+      <p className="text-sm text-muted">
+        {isSms
+          ? `Enter the 6-digit code sent via SMS to ${maskedPhone ?? "your verified phone"}, or use one of your recovery codes.`
+          : "Enter the 6-digit code from your authenticator app, or use one of your recovery codes."}
+      </p>
       <Input
         id="login-two-factor-code"
         name="twoFactorCode"
         type="text"
-        label="Authenticator or recovery code"
+        label={isSms ? "SMS or recovery code" : "Authenticator or recovery code"}
         autoComplete="one-time-code"
         autoCapitalize="characters"
         spellCheck={false}
@@ -117,7 +154,12 @@ export function LoginForm({ onTwoFactorChallengeChange }: { onTwoFactorChallenge
       <Button type="submit" fullWidth loading={twoFactorMutation.isPending}>
         {twoFactorMutation.isPending ? "Verifying…" : "Verify and log in"}
       </Button>
-      <button type="button" onClick={() => { setChallengeToken(null); setOauthCookieChallenge(false); setAuthenticatorCode(""); setFormError(null); onTwoFactorChallengeChange?.(false); }} className="w-full rounded-control py-2 text-sm font-semibold text-brand hover:underline">
+      {isSms ? (
+        <button type="button" disabled={resendingSms} onClick={() => void handleResendSms()} className="w-full rounded-control border border-line py-2 text-sm font-semibold text-ink hover:bg-page disabled:opacity-50">
+          {resendingSms ? "Sending new SMS code…" : "Resend SMS code"}
+        </button>
+      ) : null}
+      <button type="button" onClick={() => { setChallengeToken(null); setOauthCookieChallenge(false); setAuthenticatorCode(""); setSmsNotice(null); setFormError(null); onTwoFactorChallengeChange?.(false); }} className="w-full rounded-control py-2 text-sm font-semibold text-brand hover:underline">
         Use a different sign-in method
       </button>
     </form>;

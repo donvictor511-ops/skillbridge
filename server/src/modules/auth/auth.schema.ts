@@ -48,44 +48,67 @@ export const accountAppealSchema = loginSchema.extend({
 
 export const passwordResetRequestSchema = z.object({ email: emailSchema });
 
-export const passwordResetSchema = z.object({
-  token: z.string().min(40).max(200),
-  password: z
-    .string("Password is required.")
-    .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters long.`)
-    .max(PASSWORD_MAX_LENGTH, `Password must be at most ${PASSWORD_MAX_LENGTH} characters long.`)
-    .refine((value) => !isCommonPassword(value), "This password is too simple. Avoid repeated characters, sequences, and keyboard patterns."),
-});
+const passwordFieldSchema = z
+  .string("Password is required.")
+  .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters long.`)
+  .max(PASSWORD_MAX_LENGTH, `Password must be at most ${PASSWORD_MAX_LENGTH} characters long.`)
+  .refine((value) => !isCommonPassword(value), "This password is too simple. Avoid repeated characters, sequences, and keyboard patterns.");
+
+export const passwordResetSchema = z.union([
+  z.object({
+    token: z.string().min(40).max(200),
+    password: passwordFieldSchema,
+  }),
+  z.object({
+    email: emailSchema,
+    code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit SMS code."),
+    password: passwordFieldSchema,
+  }),
+]);
 
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1, "Enter your current password.").max(PASSWORD_MAX_LENGTH),
-  newPassword: z
-    .string("Password is required.")
-    .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters long.`)
-    .max(PASSWORD_MAX_LENGTH, `Password must be at most ${PASSWORD_MAX_LENGTH} characters long.`)
-    .refine((value) => !isCommonPassword(value), "This password is too simple. Avoid repeated characters, sequences, and keyboard patterns."),
+  newPassword: passwordFieldSchema,
 });
 
 export const emailChangeRequestSchema = z.object({ email: emailSchema });
 
-export const emailChangeConfirmationSchema = z.object({
-  token: z.string().min(40).max(200),
+export const emailChangeConfirmationSchema = z.union([
+  z.object({ token: z.string().min(40).max(200) }),
+  z.object({ code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit SMS code.") }),
+]);
+
+export const phoneVerificationRequestSchema = z.object({
+  phoneNumber: z.string().trim().min(7, "Enter a valid phone number.").max(24),
+});
+
+export const phoneVerificationConfirmSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit SMS code."),
+});
+
+export const currentPasswordOnlySchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password.").max(PASSWORD_MAX_LENGTH),
 });
 
 export const twoFactorSetupSchema = z.object({
   currentPassword: z.string().min(1, "Enter your current password.").max(PASSWORD_MAX_LENGTH),
+  method: z.enum(["authenticator", "sms"]).default("authenticator"),
+  phoneNumber: z.string().trim().max(24).optional(),
 });
 
 export const twoFactorCodeSchema = z.object({
   code: z.string().trim().min(6).max(32),
 });
 
-export const twoFactorDisableSchema = twoFactorSetupSchema.extend({
+export const twoFactorDisableSchema = currentPasswordOnlySchema.extend({
   code: z.string().trim().min(6).max(32),
 });
 
-export const twoFactorLoginSchema = z.object({
+export const twoFactorLoginChallengeOptionalSchema = z.object({
   challengeToken: z.string().min(40).max(200).optional(),
+});
+
+export const twoFactorLoginSchema = twoFactorLoginChallengeOptionalSchema.extend({
   code: z.string().trim().min(6).max(32),
 });
 

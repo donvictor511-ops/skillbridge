@@ -49,7 +49,7 @@ export async function registerUser(input: RegisterInput): Promise<AuthUser> {
 
 export type LoginResult =
   | { user: AuthUser; session: CreatedSession }
-  | { twoFactorRequired: true; challengeToken: string };
+  | { twoFactorRequired: true; challengeToken: string; method: "authenticator" | "sms"; maskedPhone: string | null };
 
 export async function loginUser(input: LoginInput): Promise<LoginResult> {
   const found = await prisma.user.findUnique({
@@ -77,7 +77,8 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
   }
 
   if (await isTwoFactorEnabled(found.id)) {
-    return { twoFactorRequired: true, challengeToken: await createTwoFactorLoginChallenge(found.id) };
+    const challenge = await createTwoFactorLoginChallenge(found.id);
+    return { twoFactorRequired: true, ...challenge };
   }
 
   const session = await createSession(found.id);
@@ -86,6 +87,8 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
   const user: AuthUser = {
     id: found.id,
     email: found.email,
+    phoneNumber: found.phoneNumber,
+    phoneVerifiedAt: found.phoneVerifiedAt,
     createdAt: found.createdAt,
     capabilities: found.capabilities,
     role: found.role,

@@ -33,7 +33,7 @@ export async function getConnectedAccounts(userId: string) {
 
 export async function exportAccountData(userId: string) {
   const [account, profile, connectedAccounts, sessions, posts, comments, connections, follows, likes, bookmarks, messages, blocks, notificationSettings] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, createdAt: true, capabilities: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, phoneNumber: true, phoneVerifiedAt: true, createdAt: true, capabilities: true } }),
     getOwnerProfile(userId),
     prisma.authIdentity.findMany({ where: { userId }, select: { provider: true, createdAt: true } }),
     prisma.session.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, select: { createdAt: true, expiresAt: true } }),

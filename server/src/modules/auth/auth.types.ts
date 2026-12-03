@@ -5,6 +5,8 @@ import type { Capability } from "../onboarding/onboarding.options";
 export interface AuthUser {
   id: string;
   email: string;
+  phoneNumber: string | null;
+  phoneVerifiedAt: Date | null;
   createdAt: Date;
   capabilities: Capability[];
   role: "member" | "admin";
@@ -21,6 +23,8 @@ export interface AuthUser {
 export const authUserSelect = {
   id: true,
   email: true,
+  phoneNumber: true,
+  phoneVerifiedAt: true,
   createdAt: true,
   capabilities: true,
   role: true,

@@ -39,41 +39,83 @@ export async function changePassword(input: { currentPassword: string; newPasswo
   return response.data.data;
 }
 
-export async function requestEmailChange(email: string): Promise<{ message: string }> {
-  const response = await apiClient.post<ApiSuccessResponse<{ message: string }>>("/auth/email/change/request", { email });
+export async function requestEmailChange(email: string): Promise<{ delivery: "email" | "sms"; maskedPhone?: string; message: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ delivery: "email" | "sms"; maskedPhone?: string; message: string }>>("/auth/email/change/request", { email });
   return response.data.data;
 }
 
-export async function confirmEmailChange(token: string): Promise<{ message: string }> {
-  const response = await apiClient.post<ApiSuccessResponse<{ message: string }>>("/auth/email/change/confirm", { token });
+export async function confirmEmailChange(input: string | { token?: string; code?: string }): Promise<{ message: string }> {
+  const body = typeof input === "string" ? { token: input } : input;
+  const response = await apiClient.post<ApiSuccessResponse<{ message: string }>>("/auth/email/change/confirm", body);
   return response.data.data;
 }
+
+export async function requestPhoneVerification(phoneNumber: string): Promise<{ maskedPhone: string; expiresAt: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ maskedPhone: string; expiresAt: string }>>("/auth/phone/verify/request", { phoneNumber });
+  return response.data.data;
+}
+
+export async function confirmPhoneVerification(code: string): Promise<{ phoneNumber: string; maskedPhone: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ phoneNumber: string; maskedPhone: string }>>("/auth/phone/verify/confirm", { code });
+  return response.data.data;
+}
+
+export async function removeVerifiedPhone(currentPassword: string): Promise<{ message: string }> {
+  const response = await apiClient.delete<ApiSuccessResponse<{ message: string }>>("/auth/phone", { data: { currentPassword } });
+  return response.data.data;
+}
+
+export type TwoFactorMethod = "authenticator" | "sms";
 
 export interface TwoFactorStatus {
   enabled: boolean;
+  method: TwoFactorMethod | null;
   enabledAt: string | null;
   recoveryCodesRemaining: number;
   setupAvailable: boolean;
+  smsSetupAvailable: boolean;
+  maskedPhone: string | null;
+  phoneNumber: string | null;
 }
 
-export interface TwoFactorSetupDetails {
-  secret: string;
-  otpauthUrl: string;
-  expiresAt: string;
-}
+export type TwoFactorSetupDetails =
+  | {
+      method: "authenticator";
+      secret: string;
+      otpauthUrl: string;
+      expiresAt: string;
+    }
+  | {
+      method: "sms";
+      maskedPhone: string;
+      expiresAt: string;
+    };
 
 export async function getTwoFactorStatus(): Promise<TwoFactorStatus> {
   const response = await apiClient.get<ApiSuccessResponse<TwoFactorStatus>>("/auth/two-factor/status");
   return response.data.data;
 }
 
-export async function startTwoFactorSetup(currentPassword: string): Promise<TwoFactorSetupDetails> {
-  const response = await apiClient.post<ApiSuccessResponse<TwoFactorSetupDetails>>("/auth/two-factor/setup", { currentPassword });
+export async function startTwoFactorSetup(
+  currentPassword: string,
+  method: TwoFactorMethod,
+  phoneNumber?: string,
+): Promise<TwoFactorSetupDetails> {
+  const response = await apiClient.post<ApiSuccessResponse<TwoFactorSetupDetails>>("/auth/two-factor/setup", {
+    currentPassword,
+    method,
+    ...(phoneNumber ? { phoneNumber } : {}),
+  });
   return response.data.data;
 }
 
 export async function enableTwoFactor(code: string): Promise<{ enabled: true; recoveryCodes: string[] }> {
   const response = await apiClient.post<ApiSuccessResponse<{ enabled: true; recoveryCodes: string[] }>>("/auth/two-factor/enable", { code });
+  return response.data.data;
+}
+
+export async function requestDisableTwoFactorSms(currentPassword: string): Promise<{ maskedPhone: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ maskedPhone: string }>>("/auth/two-factor/disable/request", { currentPassword });
   return response.data.data;
 }
 

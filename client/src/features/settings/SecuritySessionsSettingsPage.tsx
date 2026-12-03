@@ -9,9 +9,19 @@ import { authKeys } from "../auth/authQueries";
 import { profileRootKey } from "../../lib/queryKeys";
 import { Card } from "../../components/ui/Card";
 import { Spinner } from "../../components/ui/Spinner";
-import { changePassword, disableTwoFactor, enableTwoFactor, getAccountSessions, getTwoFactorStatus, signOutAllSessions, signOutOtherSessions, startTwoFactorSetup } from "./settingsService";
+import {
+  changePassword,
+  disableTwoFactor,
+  enableTwoFactor,
+  getAccountSessions,
+  getTwoFactorStatus,
+  requestDisableTwoFactorSms,
+  signOutAllSessions,
+  signOutOtherSessions,
+  startTwoFactorSetup,
+} from "./settingsService";
 import { SettingsFrame } from "./SettingsFrame";
-import type { AccountSession, TwoFactorSetupDetails } from "./settingsService";
+import type { AccountSession, TwoFactorMethod, TwoFactorSetupDetails } from "./settingsService";
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -34,7 +44,15 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [twoFactorMessage, setTwoFactorMessage] = useState<string | null>(null);
   const [setupDetails, setSetupDetails] = useState<TwoFactorSetupDetails | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<TwoFactorMethod | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
+  const [disablePassword, setDisablePassword] = useState("");
+  const [sendingDisableSms, setSendingDisableSms] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+
+  const setupMethod: TwoFactorMethod =
+    selectedMethod ?? (twoFactor.data?.smsSetupAvailable ? "sms" : "authenticator");
+  const setupPhone = phoneDraft ?? twoFactor.data?.phoneNumber ?? "";
 
   async function submitPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,11 +94,19 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
     const form = new FormData(event.currentTarget);
     setTwoFactorMessage(null);
     try {
-      const details = await startTwoFactorSetup(String(form.get("twoFactorSetupPassword") ?? ""));
+      const details = await startTwoFactorSetup(
+        String(form.get("twoFactorSetupPassword") ?? ""),
+        setupMethod,
+        setupMethod === "sms" ? setupPhone : undefined,
+      );
       setSetupDetails(details);
-      setTwoFactorMessage("Setup started. Add this key to your authenticator app, then enter its current code.");
+      setTwoFactorMessage(
+        details.method === "sms"
+          ? `Setup started. A 6-digit SMS code was sent to ${details.maskedPhone}.`
+          : "Setup started. Add this key to your authenticator app, then enter its current code.",
+      );
     } catch (error) {
-      setTwoFactorMessage(readApiMessage(error, "Could not start two-factor setup. Check your password and try again."));
+      setTwoFactorMessage(readApiMessage(error, "Could not start two-factor setup. Check your details and try again."));
     }
   }
 
@@ -93,9 +119,29 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
       setRecoveryCodes(result.recoveryCodes);
       setSetupDetails(null);
       setTwoFactorMessage("Two-factor authentication is enabled. Save your recovery codes now; they will only be shown once.");
-      await queryClient.invalidateQueries({ queryKey: ["settings", "two-factor"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["settings", "two-factor"] }),
+        queryClient.invalidateQueries({ queryKey: authKeys.me }),
+      ]);
     } catch (error) {
       setTwoFactorMessage(readApiMessage(error, "Could not verify that code. Check the code and try again."));
+    }
+  }
+
+  async function sendDisableSms() {
+    if (!disablePassword) {
+      setTwoFactorMessage("Enter your current password first so we can send your SMS verification code.");
+      return;
+    }
+    setTwoFactorMessage(null);
+    setSendingDisableSms(true);
+    try {
+      const result = await requestDisableTwoFactorSms(disablePassword);
+      setTwoFactorMessage(`A 6-digit SMS code was sent to ${result.maskedPhone}.`);
+    } catch (error) {
+      setTwoFactorMessage(readApiMessage(error, "Could not send an SMS code. You can also use a recovery code."));
+    } finally {
+      setSendingDisableSms(false);
     }
   }
 
@@ -106,11 +152,12 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
     setTwoFactorMessage(null);
     try {
       await disableTwoFactor({
-        currentPassword: String(form.get("twoFactorDisablePassword") ?? ""),
+        currentPassword: disablePassword,
         code: String(form.get("twoFactorDisableCode") ?? "").trim(),
       });
       setRecoveryCodes(null);
       setSetupDetails(null);
+      setDisablePassword("");
       setTwoFactorMessage("Two-factor authentication is disabled.");
       formElement.reset();
       await queryClient.invalidateQueries({ queryKey: ["settings", "two-factor"] });
@@ -128,6 +175,8 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
       setTwoFactorMessage("Copy was blocked by this browser. Select and copy the codes manually.");
     }
   }
+
+  const canSetupAny = Boolean(twoFactor.data && (twoFactor.data.smsSetupAvailable || twoFactor.data.setupAvailable));
 
   return <SettingsFrame section="security" embedded={embedded}>
     {sessionMessage ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{sessionMessage}</p> : null}
@@ -152,32 +201,81 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
 
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><ShieldCheck className="h-5 w-5 text-brand" />Two-factor authentication</h3>
-      <p className="mt-2 text-sm text-muted">Use an authenticator app for an extra sign-in step. Recovery codes let you sign in if you lose access to the app.</p>
+      <p className="mt-2 text-sm text-muted">Protect your account with Twilio SMS codes or an authenticator app. Recovery codes let you sign in if you lose access to your device.</p>
       <p className="mt-1 text-sm text-muted">Setup asks for your account password. If you only sign in with Google, GitHub, or LinkedIn, <Link to={paths.forgotPassword} className="font-semibold text-brand hover:underline">set a password first</Link>.</p>
       {twoFactorMessage ? <p role="status" className="mt-3 rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{twoFactorMessage}</p> : null}
       {twoFactor.isPending ? <div className="mt-4"><Spinner label="Loading two-factor status" /></div> : null}
       {twoFactor.isError ? <p role="alert" className="mt-3 text-sm text-danger-strong">Could not load two-factor status.</p> : null}
       {twoFactor.data?.enabled ? <>
-        <p className="mt-4 text-sm font-semibold text-success-strong">Two-factor authentication is on.</p>
+        <p className="mt-4 text-sm font-semibold text-success-strong">
+          Two-factor authentication is on ({twoFactor.data.method === "sms" ? `Twilio SMS · ${twoFactor.data.maskedPhone ?? "verified phone"}` : "Authenticator app"}).
+        </p>
         <p className="mt-1 text-sm text-muted">{twoFactor.data.recoveryCodesRemaining} recovery code{twoFactor.data.recoveryCodesRemaining === 1 ? "" : "s"} remaining.</p>
         <form onSubmit={(event) => void turnOffTwoFactor(event)} className="mt-4 grid gap-3 sm:max-w-lg">
-          <PasswordField name="twoFactorDisablePassword" label="Current password" autoComplete="current-password" />
-          <label className="grid gap-1.5 text-sm font-semibold text-ink">Authenticator or recovery code<input required name="twoFactorDisableCode" autoComplete="one-time-code" maxLength={32} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
+          <div className="grid gap-1.5 text-sm font-semibold text-ink">
+            <label htmlFor="twoFactorDisablePassword">Current password</label>
+            <input id="twoFactorDisablePassword" required name="twoFactorDisablePassword" type="password" autoComplete="current-password" maxLength={128} value={disablePassword} onChange={(event) => setDisablePassword(event.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" />
+          </div>
+          {twoFactor.data.method === "sms" ? (
+            <button type="button" disabled={sendingDisableSms} onClick={() => void sendDisableSms()} className="min-h-10 justify-self-start rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-page disabled:opacity-50">
+              {sendingDisableSms ? "Sending SMS code…" : "Send SMS code to turn off"}
+            </button>
+          ) : null}
+          <label className="grid gap-1.5 text-sm font-semibold text-ink">
+            {twoFactor.data.method === "sms" ? "SMS or recovery code" : "Authenticator or recovery code"}
+            <input required name="twoFactorDisableCode" autoComplete="one-time-code" maxLength={32} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" />
+          </label>
           <button type="submit" disabled={twoFactor.isFetching} className="min-h-10 justify-self-start rounded-lg border border-danger/40 px-4 py-2 text-sm font-semibold text-danger-strong hover:bg-danger/10 disabled:opacity-50">Turn off two-factor authentication</button>
         </form>
       </> : null}
-      {twoFactor.data && !twoFactor.data.enabled && !twoFactor.data.setupAvailable ? <p className="mt-4 text-sm text-muted">Two-factor setup is temporarily unavailable. Please contact SkillBridge support.</p> : null}
-      {twoFactor.data && !twoFactor.data.enabled && twoFactor.data.setupAvailable && !setupDetails ? <form onSubmit={(event) => void startTwoFactor(event)} className="mt-4 grid gap-3 sm:max-w-lg">
-        <label className="grid gap-1.5 text-sm font-semibold text-ink">Confirm your current password<input required name="twoFactorSetupPassword" type="password" autoComplete="current-password" maxLength={128} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
-        <button type="submit" className="min-h-10 justify-self-start rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">Set up authenticator app</button>
-      </form> : null}
+      {twoFactor.data && !twoFactor.data.enabled && !canSetupAny ? <p className="mt-4 text-sm text-muted">Two-factor setup is temporarily unavailable. Configure Twilio SMS or TWO_FACTOR_ENCRYPTION_KEY on the server.</p> : null}
+      {twoFactor.data && !twoFactor.data.enabled && canSetupAny && !setupDetails ? (
+        <form onSubmit={(event) => void startTwoFactor(event)} className="mt-4 grid gap-3 sm:max-w-lg">
+          <fieldset className="grid gap-2">
+            <legend className="text-sm font-semibold text-ink">Verification method</legend>
+            <div className="flex flex-wrap gap-3">
+              {twoFactor.data.smsSetupAvailable ? (
+                <label className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
+                  <input type="radio" name="twoFactorMethod" value="sms" checked={setupMethod === "sms"} onChange={() => setSelectedMethod("sms")} />
+                  Twilio SMS
+                </label>
+              ) : null}
+              {twoFactor.data.setupAvailable ? (
+                <label className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
+                  <input type="radio" name="twoFactorMethod" value="authenticator" checked={setupMethod === "authenticator"} onChange={() => setSelectedMethod("authenticator")} />
+                  Authenticator app
+                </label>
+              ) : null}
+            </div>
+          </fieldset>
+          {setupMethod === "sms" ? (
+            <label className="grid gap-1.5 text-sm font-semibold text-ink">
+              Phone number (international format)
+              <input required name="twoFactorPhoneNumber" type="tel" autoComplete="tel" placeholder="+2347071520394" maxLength={24} value={setupPhone} onChange={(event) => setPhoneDraft(event.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" />
+            </label>
+          ) : null}
+          <label className="grid gap-1.5 text-sm font-semibold text-ink">Confirm your current password<input required name="twoFactorSetupPassword" type="password" autoComplete="current-password" maxLength={128} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
+          <button type="submit" className="min-h-10 justify-self-start rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">
+            {setupMethod === "sms" ? "Send SMS setup code" : "Set up authenticator app"}
+          </button>
+        </form>
+      ) : null}
       {setupDetails ? <div className="mt-4 space-y-4 rounded-xl border border-line bg-page p-4">
-        <p className="text-sm text-ink">In your authenticator app, add a time-based account using this setup key. It expires {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(setupDetails.expiresAt))}.</p>
-        <code className="block break-all rounded-lg bg-surface p-3 text-sm font-semibold tracking-wider text-navy">{setupDetails.secret}</code>
-        <a href={setupDetails.otpauthUrl} className="inline-flex min-h-10 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-brand hover:bg-brand/5">Open in authenticator app</a>
+        {setupDetails.method === "sms" ? (
+          <p className="text-sm text-ink">Enter the 6-digit SMS code sent to <strong>{setupDetails.maskedPhone}</strong>. It expires {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(setupDetails.expiresAt))}.</p>
+        ) : (
+          <>
+            <p className="text-sm text-ink">In your authenticator app, add a time-based account using this setup key. It expires {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(setupDetails.expiresAt))}.</p>
+            <code className="block break-all rounded-lg bg-surface p-3 text-sm font-semibold tracking-wider text-navy">{setupDetails.secret}</code>
+            <a href={setupDetails.otpauthUrl} className="inline-flex min-h-10 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-brand hover:bg-brand/5">Open in authenticator app</a>
+          </>
+        )}
         <form onSubmit={(event) => void finishTwoFactorSetup(event)} className="grid gap-3 sm:max-w-lg">
-          <label className="grid gap-1.5 text-sm font-semibold text-ink">Enter the current 6-digit code<input required name="twoFactorSetupCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
-          <button type="submit" className="min-h-10 justify-self-start rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">Verify and enable</button>
+          <label className="grid gap-1.5 text-sm font-semibold text-ink">Enter the 6-digit code<input required name="twoFactorSetupCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} className="min-h-11 rounded-lg border border-line bg-surface px-3 font-normal" /></label>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="min-h-10 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">Verify and enable</button>
+            <button type="button" onClick={() => setSetupDetails(null)} className="min-h-10 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-page">Cancel</button>
+          </div>
         </form>
       </div> : null}
       {recoveryCodes ? <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">

@@ -100,7 +100,8 @@ export async function completeOAuth(
   }
 
   if (await isTwoFactorEnabled(user.id)) {
-    return createTwoFactorLoginChallenge(user.id);
+    const challenge = await createTwoFactorLoginChallenge(user.id);
+    return challenge.challengeToken;
   }
 
   const session = await createSession(user.id);

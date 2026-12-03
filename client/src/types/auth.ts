@@ -4,6 +4,8 @@ import type { Capability } from "./onboarding";
 export interface AuthUser {
   id: string;
   email: string;
+  phoneNumber: string | null;
+  phoneVerifiedAt: string | null;
   createdAt: string;
   capabilities: Capability[];
   role: "member" | "admin";
@@ -24,6 +26,8 @@ export interface Credentials {
 export interface TwoFactorLoginChallenge {
   twoFactorRequired: true;
   challengeToken: string;
+  method: "authenticator" | "sms";
+  maskedPhone: string | null;
 }
 
 export type LoginResult = AuthUser | TwoFactorLoginChallenge;

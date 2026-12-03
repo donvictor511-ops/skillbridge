@@ -16,6 +16,10 @@ export interface Env {
   brevoFromEmail?: string;
   resendApiKey?: string;
   resendFromEmail?: string;
+  twilioAccountSid?: string;
+  twilioAuthToken?: string;
+  twilioVerifyServiceSid?: string;
+  twilioFromNumber?: string;
   googleClientId?: string;
   googleClientSecret?: string;
   linkedinClientId?: string;
@@ -98,6 +102,10 @@ export const env: Env = {
   brevoFromEmail: process.env.BREVO_FROM_EMAIL?.trim() || undefined,
   resendApiKey: process.env.RESEND_API_KEY?.trim() || undefined,
   resendFromEmail: process.env.RESEND_FROM_EMAIL?.trim() || undefined,
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID?.trim() || undefined,
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN?.trim() || undefined,
+  twilioVerifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID?.trim() || undefined,
+  twilioFromNumber: process.env.TWILIO_FROM_NUMBER?.trim() || undefined,
   googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || undefined,
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET?.trim() || undefined,
   linkedinClientId: process.env.LINKEDIN_CLIENT_ID?.trim() || undefined,

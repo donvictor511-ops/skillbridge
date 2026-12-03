@@ -37,6 +37,19 @@ export async function verifyTwoFactorLogin(input: { challengeToken?: string; cod
   return response.data.data.user;
 }
 
+export async function getTwoFactorLoginChallenge(): Promise<{ method: "authenticator" | "sms"; maskedPhone: string | null }> {
+  const response = await apiClient.get<ApiSuccessResponse<{ method: "authenticator" | "sms"; maskedPhone: string | null }>>("/auth/two-factor/login/challenge");
+  return response.data.data;
+}
+
+export async function resendTwoFactorLoginSms(challengeToken?: string): Promise<{ maskedPhone: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ maskedPhone: string }>>(
+    "/auth/two-factor/login/resend",
+    challengeToken ? { challengeToken } : {},
+  );
+  return response.data.data;
+}
+
 export async function submitAccountAppeal(input: Credentials & { message: string }): Promise<void> {
   await apiClient.post("/auth/account-appeals", input);
 }
@@ -54,10 +67,13 @@ export async function logout(): Promise<void> {
   await apiClient.post("/auth/logout");
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
-  await apiClient.post("/auth/password-reset/request", { email });
+export async function requestPasswordReset(email: string): Promise<{ delivery: "email" | "sms"; message: string }> {
+  const response = await apiClient.post<ApiSuccessResponse<{ delivery: "email" | "sms"; message: string }>>("/auth/password-reset/request", { email });
+  return response.data.data;
 }
 
-export async function completePasswordReset(input: { token: string; password: string }): Promise<void> {
+export async function completePasswordReset(
+  input: { token: string; password: string } | { email: string; code: string; password: string },
+): Promise<void> {
   await apiClient.post("/auth/password-reset/complete", input);
 }
