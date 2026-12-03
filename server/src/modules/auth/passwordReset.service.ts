@@ -34,8 +34,8 @@ export async function requestPasswordReset(
     select: { id: true, email: true, phoneNumber: true, phoneVerifiedAt: true },
   });
 
-  if (emailConfigured) {
-    if (user) {
+  if (twilioConfigured) {
+    if (user && user.phoneNumber && user.phoneVerifiedAt) {
       const now = new Date();
       const recentToken = await prisma.passwordResetToken.findFirst({
         where: {
@@ -45,36 +45,37 @@ export async function requestPasswordReset(
         select: { id: true },
       });
       if (!recentToken) {
-        const token = randomBytes(32).toString("base64url");
-        const tokenHash = hashResetToken(token);
-        const expiresAt = new Date(now.getTime() + RESET_TOKEN_TTL_MS);
+        const tokenHash = hashResetToken(randomBytes(32).toString("base64url"));
+        const expiresAt = new Date(now.getTime() + RESET_SMS_TTL_MS);
+        const sent = await sendTwilioSmsOtp(
+          user.phoneNumber,
+          `password-reset:${user.id}`,
+          (code) => `Your SkillBridge password reset code is ${code}. It expires in 10 minutes.`,
+        );
 
         await prisma.$transaction(async (tx) => {
           await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
           await tx.passwordResetToken.create({
-            data: { userId: user.id, channel: "email", tokenHash, expiresAt },
+            data: {
+              userId: user.id,
+              channel: "sms",
+              tokenHash,
+              codeHash: sent.codeHash,
+              attempts: 0,
+              expiresAt,
+            },
           });
         });
-
-        const resetUrl = new URL("/reset-password", env.clientOrigin);
-        resetUrl.searchParams.set("token", token);
-
-        try {
-          await sendPasswordResetEmail(user.email, resetUrl.toString());
-        } catch {
-          console.error("Password reset email delivery failed.");
-          await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
-        }
       }
     }
 
     return {
-      delivery: "email",
-      message: "If an account exists for that email, reset instructions are on the way.",
+      delivery: "sms",
+      message: "If that account has a verified phone number, we sent a 6-digit reset code via Twilio SMS.",
     };
   }
 
-  if (user && user.phoneNumber && user.phoneVerifiedAt) {
+  if (emailConfigured && user) {
     const now = new Date();
     const recentToken = await prisma.passwordResetToken.findFirst({
       where: {
@@ -84,33 +85,32 @@ export async function requestPasswordReset(
       select: { id: true },
     });
     if (!recentToken) {
-      const tokenHash = hashResetToken(randomBytes(32).toString("base64url"));
-      const expiresAt = new Date(now.getTime() + RESET_SMS_TTL_MS);
-      const sent = await sendTwilioSmsOtp(
-        user.phoneNumber,
-        `password-reset:${user.id}`,
-        (code) => `Your SkillBridge password reset code is ${code}. It expires in 10 minutes.`,
-      );
+      const token = randomBytes(32).toString("base64url");
+      const tokenHash = hashResetToken(token);
+      const expiresAt = new Date(now.getTime() + RESET_TOKEN_TTL_MS);
 
       await prisma.$transaction(async (tx) => {
         await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
         await tx.passwordResetToken.create({
-          data: {
-            userId: user.id,
-            channel: "sms",
-            tokenHash,
-            codeHash: sent.codeHash,
-            attempts: 0,
-            expiresAt,
-          },
+          data: { userId: user.id, channel: "email", tokenHash, expiresAt },
         });
       });
+
+      const resetUrl = new URL("/reset-password", env.clientOrigin);
+      resetUrl.searchParams.set("token", token);
+
+      try {
+        await sendPasswordResetEmail(user.email, resetUrl.toString());
+      } catch {
+        console.error("Password reset email delivery failed.");
+        await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
+      }
     }
   }
 
   return {
-    delivery: "sms",
-    message: "If that account has a verified phone number, we sent a 6-digit reset code via Twilio SMS.",
+    delivery: "email",
+    message: "If an account exists for that email, reset instructions are on the way.",
   };
 }
 

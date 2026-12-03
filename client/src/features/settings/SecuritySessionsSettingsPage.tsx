@@ -8,6 +8,7 @@ import { paths } from "../../app/paths";
 import { authKeys } from "../auth/authQueries";
 import { profileRootKey } from "../../lib/queryKeys";
 import { Card } from "../../components/ui/Card";
+import { ErrorMessage } from "../../components/ui/ErrorMessage";
 import { Spinner } from "../../components/ui/Spinner";
 import {
   changePassword,
@@ -41,8 +42,11 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
   } });
   const passwordMutation = useMutation({ mutationFn: changePassword, onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", "sessions"] }) });
   const [sessionMessage, setSessionMessage] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [twoFactorMessage, setTwoFactorMessage] = useState<string | null>(null);
+  const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
   const [setupDetails, setSetupDetails] = useState<TwoFactorSetupDetails | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<TwoFactorMethod | null>(null);
   const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
@@ -58,41 +62,45 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
     event.preventDefault();
     const formElement = event.currentTarget;
     setPasswordMessage(null);
+    setPasswordError(null);
     const form = new FormData(formElement);
     const currentPassword = String(form.get("currentPassword") ?? "");
     const newPassword = String(form.get("newPassword") ?? "");
     const confirmPassword = String(form.get("confirmPassword") ?? "");
-    if (newPassword !== confirmPassword) { setPasswordMessage("The new passwords do not match."); return; }
-    if (newPassword.length < 8) { setPasswordMessage("Your new password must be at least 8 characters."); return; }
+    if (newPassword !== confirmPassword) { setPasswordError("The new passwords do not match."); return; }
+    if (newPassword.length < 8) { setPasswordError("Your new password must be at least 8 characters."); return; }
     try {
       const result = await passwordMutation.mutateAsync({ currentPassword, newPassword });
       setPasswordMessage(`Password updated. ${result.signedOutSessions} other session${result.signedOutSessions === 1 ? " was" : "s were"} signed out.`);
       formElement.reset();
     } catch (error) {
       const apiMessage = axios.isAxiosError(error) ? error.response?.data?.error?.message : null;
-      setPasswordMessage(typeof apiMessage === "string" ? apiMessage : "Could not change your password. Check your current password and try again.");
+      setPasswordError(typeof apiMessage === "string" ? apiMessage : "Could not change your password. Check your current password and try again.");
     }
   }
 
   async function signOutOthers() {
     if (!window.confirm("Sign out every other active SkillBridge session? This browser will stay signed in.")) return;
     setSessionMessage(null);
+    setSessionError(null);
     try {
       const count = await revokeOthers.mutateAsync();
       setSessionMessage(`${count} other session${count === 1 ? " was" : "s were"} signed out.`);
-    } catch { setSessionMessage("Could not sign out other sessions. Please try again."); }
+    } catch { setSessionError("Could not sign out other sessions. Please try again."); }
   }
 
   async function signOutEverywhere() {
     if (!window.confirm("Sign out of SkillBridge on all devices, including this browser? You will need to sign in again.")) return;
+    setSessionError(null);
     try { await revokeAll.mutateAsync(); }
-    catch { setSessionMessage("Could not sign out all devices. Please try again."); }
+    catch { setSessionError("Could not sign out all devices. Please try again."); }
   }
 
   async function startTwoFactor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setTwoFactorMessage(null);
+    setTwoFactorError(null);
     try {
       const details = await startTwoFactorSetup(
         String(form.get("twoFactorSetupPassword") ?? ""),
@@ -106,7 +114,7 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
           : "Setup started. Add this key to your authenticator app, then enter its current code.",
       );
     } catch (error) {
-      setTwoFactorMessage(readApiMessage(error, "Could not start two-factor setup. Check your details and try again."));
+      setTwoFactorError(readApiMessage(error, "Could not start two-factor setup. Check your details and try again."));
     }
   }
 
@@ -114,6 +122,7 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setTwoFactorMessage(null);
+    setTwoFactorError(null);
     try {
       const result = await enableTwoFactor(String(form.get("twoFactorSetupCode") ?? "").trim());
       setRecoveryCodes(result.recoveryCodes);
@@ -124,22 +133,23 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
         queryClient.invalidateQueries({ queryKey: authKeys.me }),
       ]);
     } catch (error) {
-      setTwoFactorMessage(readApiMessage(error, "Could not verify that code. Check the code and try again."));
+      setTwoFactorError(readApiMessage(error, "Could not verify that code. Check the code and try again."));
     }
   }
 
   async function sendDisableSms() {
     if (!disablePassword) {
-      setTwoFactorMessage("Enter your current password first so we can send your SMS verification code.");
+      setTwoFactorError("Enter your current password first so we can send your SMS verification code.");
       return;
     }
     setTwoFactorMessage(null);
+    setTwoFactorError(null);
     setSendingDisableSms(true);
     try {
       const result = await requestDisableTwoFactorSms(disablePassword);
       setTwoFactorMessage(`A 6-digit SMS code was sent to ${result.maskedPhone}.`);
     } catch (error) {
-      setTwoFactorMessage(readApiMessage(error, "Could not send an SMS code. You can also use a recovery code."));
+      setTwoFactorError(readApiMessage(error, "Could not send an SMS code. You can also use a recovery code."));
     } finally {
       setSendingDisableSms(false);
     }
@@ -150,6 +160,7 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     setTwoFactorMessage(null);
+    setTwoFactorError(null);
     try {
       await disableTwoFactor({
         currentPassword: disablePassword,
@@ -162,24 +173,26 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
       formElement.reset();
       await queryClient.invalidateQueries({ queryKey: ["settings", "two-factor"] });
     } catch (error) {
-      setTwoFactorMessage(readApiMessage(error, "Could not disable two-factor authentication. Check your password and code."));
+      setTwoFactorError(readApiMessage(error, "Could not disable two-factor authentication. Check your password and code."));
     }
   }
 
   async function copyRecoveryCodes() {
     if (!recoveryCodes) return;
+    setTwoFactorError(null);
     try {
       await navigator.clipboard.writeText(recoveryCodes.join("\n"));
       setTwoFactorMessage("Recovery codes copied. Store them somewhere safe.");
     } catch {
-      setTwoFactorMessage("Copy was blocked by this browser. Select and copy the codes manually.");
+      setTwoFactorError("Copy was blocked by this browser. Select and copy the codes manually.");
     }
   }
 
   const canSetupAny = Boolean(twoFactor.data && (twoFactor.data.smsSetupAvailable || twoFactor.data.setupAvailable));
 
   return <SettingsFrame section="security" embedded={embedded}>
-    {sessionMessage ? <p role="status" className="rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{sessionMessage}</p> : null}
+    {sessionError ? <ErrorMessage title="Session action failed" message={sessionError} /> : null}
+    {sessionMessage ? <p role="status" className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-ink">{sessionMessage}</p> : null}
     <Card>
       <h3 className="flex items-center gap-2 font-semibold text-navy"><MonitorSmartphone className="h-5 w-5 text-brand" />Active sign-ins</h3>
       <p className="mt-2 text-sm text-muted">Sessions expire after 7 days. SkillBridge does not store browser or device names, so use the sign-in time to identify a session.</p>
@@ -194,7 +207,8 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
         <PasswordField name="currentPassword" label="Current password" autoComplete="current-password" />
         <PasswordField name="newPassword" label="New password" autoComplete="new-password" />
         <PasswordField name="confirmPassword" label="Confirm new password" autoComplete="new-password" />
-        {passwordMessage ? <p role="status" className="text-sm text-ink">{passwordMessage}</p> : null}
+        {passwordError ? <ErrorMessage title="Could not update password" message={passwordError} /> : null}
+        {passwordMessage ? <p role="status" className="rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-ink">{passwordMessage}</p> : null}
         <button type="submit" disabled={passwordMutation.isPending} className="min-h-10 justify-self-start rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50">{passwordMutation.isPending ? "Updating…" : "Update password"}</button>
       </form>
     </Card>
@@ -203,7 +217,8 @@ export function SecuritySessionsSettingsPage({ embedded = false }: { embedded?: 
       <h3 className="flex items-center gap-2 font-semibold text-navy"><ShieldCheck className="h-5 w-5 text-brand" />Two-factor authentication</h3>
       <p className="mt-2 text-sm text-muted">Protect your account with Twilio SMS codes or an authenticator app. Recovery codes let you sign in if you lose access to your device.</p>
       <p className="mt-1 text-sm text-muted">Setup asks for your account password. If you only sign in with Google, GitHub, or LinkedIn, <Link to={paths.forgotPassword} className="font-semibold text-brand hover:underline">set a password first</Link>.</p>
-      {twoFactorMessage ? <p role="status" className="mt-3 rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{twoFactorMessage}</p> : null}
+      {twoFactorError ? <ErrorMessage className="mt-3" title="Two-factor verification failed" message={twoFactorError} /> : null}
+      {twoFactorMessage ? <p role="status" className="mt-3 rounded-xl border border-success/30 bg-success/10 p-3 text-sm text-ink">{twoFactorMessage}</p> : null}
       {twoFactor.isPending ? <div className="mt-4"><Spinner label="Loading two-factor status" /></div> : null}
       {twoFactor.isError ? <p role="alert" className="mt-3 text-sm text-danger-strong">Could not load two-factor status.</p> : null}
       {twoFactor.data?.enabled ? <>

@@ -8,6 +8,7 @@ import { paths } from "../../app/paths";
 import { authKeys, useCurrentUser } from "../auth/authQueries";
 import { useMyProfile } from "../profiles/profileQueries";
 import { Card } from "../../components/ui/Card";
+import { ErrorMessage } from "../../components/ui/ErrorMessage";
 import { Spinner } from "../../components/ui/Spinner";
 import { SettingsFrame } from "./SettingsFrame";
 import {
@@ -29,6 +30,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
   const emailToken = searchParams.get("emailToken");
   const processedEmailToken = useRef<string | null>(null);
   const [emailMessage, setEmailMessage] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [confirmingEmail, setConfirmingEmail] = useState(false);
   const [requestingEmail, setRequestingEmail] = useState(false);
   const [pendingSmsEmailChange, setPendingSmsEmailChange] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
   const [phoneCode, setPhoneCode] = useState("");
   const [pendingPhoneMasked, setPendingPhoneMasked] = useState<string | null>(null);
   const [phoneMessage, setPhoneMessage] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [phoneBusy, setPhoneBusy] = useState(false);
   const [removePassword, setRemovePassword] = useState("");
 
@@ -47,13 +50,14 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
     processedEmailToken.current = emailToken;
     setConfirmingEmail(true);
     setEmailMessage(null);
+    setEmailError(null);
     void confirmEmailChange(emailToken)
       .then(async (result) => {
         await queryClient.invalidateQueries({ queryKey: authKeys.me });
         setEmailMessage(result.message);
       })
       .catch((error: unknown) => {
-        setEmailMessage(readErrorMessage(error, "Could not verify this email link. Request a new one and try again."));
+        setEmailError(readErrorMessage(error, "Could not verify this email link. Request a new one and try again."));
       })
       .finally(() => {
         setConfirmingEmail(false);
@@ -70,6 +74,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
     const form = event.currentTarget;
     const email = String(new FormData(form).get("email") ?? "").trim().toLowerCase();
     setEmailMessage(null);
+    setEmailError(null);
     setRequestingEmail(true);
     try {
       const result = await requestEmailChange(email);
@@ -81,7 +86,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
         form.reset();
       }
     } catch (error) {
-      setEmailMessage(readErrorMessage(error, "Could not start the email change. Please try again."));
+      setEmailError(readErrorMessage(error, "Could not start the email change. Please try again."));
     } finally {
       setRequestingEmail(false);
     }
@@ -92,6 +97,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
     const form = event.currentTarget;
     const code = String(new FormData(form).get("emailChangeCode") ?? "").trim();
     setEmailMessage(null);
+    setEmailError(null);
     setConfirmingEmail(true);
     try {
       const result = await confirmEmailChange({ code });
@@ -100,7 +106,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
       setEmailMessage(result.message);
       form.reset();
     } catch (error) {
-      setEmailMessage(readErrorMessage(error, "Could not verify that SMS code. Check the code and try again."));
+      setEmailError(readErrorMessage(error, "Could not verify that SMS code. Check the code and try again."));
     } finally {
       setConfirmingEmail(false);
     }
@@ -109,6 +115,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
   async function submitPhoneRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPhoneMessage(null);
+    setPhoneError(null);
     setPhoneBusy(true);
     try {
       const result = await requestPhoneVerification(phoneInput);
@@ -116,7 +123,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
       setPhoneCode("");
       setPhoneMessage(`A 6-digit SMS code was sent to ${result.maskedPhone}.`);
     } catch (error) {
-      setPhoneMessage(readErrorMessage(error, "Could not send an SMS code to that number."));
+      setPhoneError(readErrorMessage(error, "Could not send an SMS code to that number."));
     } finally {
       setPhoneBusy(false);
     }
@@ -125,6 +132,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
   async function submitPhoneConfirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPhoneMessage(null);
+    setPhoneError(null);
     setPhoneBusy(true);
     try {
       const result = await confirmPhoneVerification(phoneCode.trim());
@@ -137,7 +145,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
       ]);
       setPhoneMessage(`Phone number ${result.maskedPhone} is now verified for SMS security and password resets.`);
     } catch (error) {
-      setPhoneMessage(readErrorMessage(error, "Could not verify that SMS code. Please try again."));
+      setPhoneError(readErrorMessage(error, "Could not verify that SMS code. Please try again."));
     } finally {
       setPhoneBusy(false);
     }
@@ -146,6 +154,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
   async function submitPhoneRemove(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPhoneMessage(null);
+    setPhoneError(null);
     setPhoneBusy(true);
     try {
       const result = await removeVerifiedPhone(removePassword);
@@ -156,7 +165,7 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
       ]);
       setPhoneMessage(result.message);
     } catch (error) {
-      setPhoneMessage(readErrorMessage(error, "Could not remove your phone number. Check your password and try again."));
+      setPhoneError(readErrorMessage(error, "Could not remove your phone number. Check your password and try again."));
     } finally {
       setPhoneBusy(false);
     }
@@ -168,7 +177,8 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
       {user.isPending ? <div className="mt-4"><Spinner label="Loading account details" /></div> : <p className="mt-3 break-all text-sm text-ink">{user.data?.email ?? "Could not load your email address."}</p>}
       <p className="mt-2 text-sm text-muted">Confirm with your verified phone via Twilio SMS (or by verification link when email delivery is configured). Your current email stays active until confirmed.</p>
       {confirmingEmail ? <p role="status" className="mt-3 text-sm text-muted">Verifying your new email address…</p> : null}
-      {emailMessage ? <p role="status" className="mt-3 rounded-lg border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{emailMessage}</p> : null}
+      {emailError ? <ErrorMessage className="mt-3" title="Could not update email" message={emailError} /> : null}
+      {emailMessage ? <p role="status" className="mt-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-ink">{emailMessage}</p> : null}
       <form onSubmit={(event) => void submitEmailChange(event)} className="mt-4 grid gap-3 sm:max-w-lg">
         <label htmlFor="new-account-email" className="text-sm font-semibold text-ink">New email address</label>
         <input id="new-account-email" name="email" type="email" autoComplete="email" required maxLength={254} disabled={requestingEmail || confirmingEmail} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-normal text-ink disabled:opacity-60" />
@@ -198,7 +208,8 @@ export function AccountSettingsPage({ embedded = false }: { embedded?: boolean }
       ) : (
         <p className="mt-3 text-sm text-muted">No phone number verified yet.</p>
       )}
-      {phoneMessage ? <p role="status" className="mt-3 rounded-lg border border-brand/20 bg-brand/5 p-3 text-sm text-ink">{phoneMessage}</p> : null}
+      {phoneError ? <ErrorMessage className="mt-3" title="Could not verify phone" message={phoneError} /> : null}
+      {phoneMessage ? <p role="status" className="mt-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-ink">{phoneMessage}</p> : null}
       <form onSubmit={(event) => void submitPhoneRequest(event)} className="mt-4 grid gap-3 sm:max-w-lg">
         <label htmlFor="account-phone-number" className="text-sm font-semibold text-ink">{user.data?.phoneNumber ? "Update phone number" : "Phone number"}</label>
         <input id="account-phone-number" name="phoneNumber" type="tel" autoComplete="tel" placeholder="+2347071520394" required maxLength={24} value={phoneInput} onChange={(event) => setPhoneInput(event.target.value)} disabled={phoneBusy} className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-normal text-ink disabled:opacity-60" />

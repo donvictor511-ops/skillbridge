@@ -73,6 +73,46 @@ export async function requestEmailChange(
     throw new AppError(429, "EMAIL_CHANGE_COOLDOWN", "Please wait a moment before requesting another verification code or link.");
   }
 
+  if (twilioConfigured) {
+    if (!account.phoneNumber || !account.phoneVerifiedAt) {
+      throw new AppError(
+        400,
+        "PHONE_VERIFICATION_REQUIRED",
+        "Verify your phone number below first so we can confirm email changes via Twilio SMS.",
+      );
+    }
+
+    const sent = await sendTwilioSmsOtp(
+      account.phoneNumber,
+      `email-change:${userId}`,
+      (code) => `Your SkillBridge code to change your email to ${newEmail} is ${code}. It expires in 10 minutes.`,
+    );
+
+    const tokenHash = hashEmailChangeToken(randomBytes(32).toString("base64url"));
+    const expiresAt = new Date(now.getTime() + EMAIL_CHANGE_SMS_TTL_MS);
+    await prisma.$transaction(async (tx) => {
+      await tx.emailChangeToken.deleteMany({ where: { userId } });
+      await tx.emailChangeToken.create({
+        data: {
+          userId,
+          newEmail,
+          channel: "sms",
+          tokenHash,
+          codeHash: sent.codeHash,
+          attempts: 0,
+          expiresAt,
+        },
+      });
+    });
+
+    const maskedPhone = maskPhoneNumber(account.phoneNumber);
+    return {
+      delivery: "sms",
+      maskedPhone,
+      message: `Enter the 6-digit SMS code sent to ${maskedPhone} to update your email to ${newEmail}.`,
+    };
+  }
+
   if (emailConfigured) {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = hashEmailChangeToken(token);
@@ -110,43 +150,11 @@ export async function requestEmailChange(
     };
   }
 
-  if (!account.phoneNumber || !account.phoneVerifiedAt) {
-    throw new AppError(
-      400,
-      "PHONE_VERIFICATION_REQUIRED",
-      "Verify your phone number in Account Settings first so we can confirm email changes via Twilio SMS.",
-    );
-  }
-
-  const sent = await sendTwilioSmsOtp(
-    account.phoneNumber,
-    `email-change:${userId}`,
-    (code) => `Your SkillBridge code to change your email to ${newEmail} is ${code}. It expires in 10 minutes.`,
+  throw new AppError(
+    503,
+    "EMAIL_CHANGE_UNAVAILABLE",
+    "Email verification is not configured yet. Configure Twilio SMS on the server.",
   );
-
-  const tokenHash = hashEmailChangeToken(randomBytes(32).toString("base64url"));
-  const expiresAt = new Date(now.getTime() + EMAIL_CHANGE_SMS_TTL_MS);
-  await prisma.$transaction(async (tx) => {
-    await tx.emailChangeToken.deleteMany({ where: { userId } });
-    await tx.emailChangeToken.create({
-      data: {
-        userId,
-        newEmail,
-        channel: "sms",
-        tokenHash,
-        codeHash: sent.codeHash,
-        attempts: 0,
-        expiresAt,
-      },
-    });
-  });
-
-  const maskedPhone = maskPhoneNumber(account.phoneNumber);
-  return {
-    delivery: "sms",
-    maskedPhone,
-    message: `Enter the 6-digit SMS code sent to ${maskedPhone} to update your email to ${newEmail}.`,
-  };
 }
 
 export async function confirmEmailChange(
