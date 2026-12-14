@@ -252,6 +252,6 @@ By combining professional networking, portfolio visibility, project collaboratio
 
 ---
 
-**Built by Don Victor Okonkwo**
+**Built by Vito Okonkwo**
 
 GitHub: https://github.com/donvictor511-ops
