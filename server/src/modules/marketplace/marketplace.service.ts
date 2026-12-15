@@ -23,6 +23,15 @@ function serializeAmount(value: Prisma.Decimal | null): number | null {
   return value?.toNumber() ?? null;
 }
 
+function serializeInterview(interview: {
+  id: string; scheduledAt: Date; durationMinutes: number; mode: string; status: string; notes: string | null;
+}) {
+  const status = interview.status === "scheduled" && interview.scheduledAt <= new Date()
+    ? "passed"
+    : interview.status;
+  return { ...interview, status, scheduledAt: interview.scheduledAt.toISOString() };
+}
+
 function serializeApplication(row: {
   id: string; coverLetter: string; status: string; createdAt: Date; updatedAt: Date;
   cvFileName?: string | null; cvPublicId?: string | null; cvFormat?: string | null;
@@ -30,7 +39,7 @@ function serializeApplication(row: {
   interview?: { id: string; scheduledAt: Date; durationMinutes: number; mode: string; status: string; notes: string | null } | null;
 }) {
   const { cvPublicId: _privateCvId, cvFormat: _privateCvFormat, ...safeRow } = row;
-  return { ...safeRow, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), interview: row.interview ? { ...row.interview, scheduledAt: row.interview.scheduledAt.toISOString() } : null };
+  return { ...safeRow, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), interview: row.interview ? serializeInterview(row.interview) : null };
 }
 
 export async function listJobs(user: AuthUser, query: { search?: string; category?: string; employmentType?: string; remote?: "true" | "false"; status: "open" | "closed" | "all"; mine?: "true" | "false" }) {
@@ -136,7 +145,7 @@ export async function getApplicationCvDownloadUrl(user: AuthUser, applicationId:
 export async function updateApplication(user: AuthUser, listingId: string, applicationId: string, input: { status: "reviewing" | "accepted" | "rejected" | "withdrawn"; interview?: { scheduledAt: string; durationMinutes: number; mode: "audio" | "video"; notes?: string } }) {
   const { status } = input;
   const application = await prisma.jobApplication.findFirst({
-    where: { id: applicationId, jobId: listingId }, include: { job: { select: { ownerId: true, title: true } } },
+    where: { id: applicationId, jobId: listingId }, include: { interview: true, job: { select: { ownerId: true, title: true } } },
   });
   if (!application) throw fail(404, "APPLICATION_NOT_FOUND", "Application not found.");
   let recipientId: string;
@@ -145,15 +154,19 @@ export async function updateApplication(user: AuthUser, listingId: string, appli
     recipientId = application.job.ownerId;
   } else {
     if (application.job.ownerId !== user.id) throw fail(403, "LISTING_OWNER_REQUIRED", "Only the job owner can manage applications.");
-    if (!["reviewing", "accepted", "rejected"].includes(status) || !["submitted", "reviewing"].includes(application.status)) throw fail(409, "APPLICATION_STATUS_CONFLICT", "This application can no longer be updated.");
+    const passedInterview = application.interview?.status === "scheduled" && application.interview.scheduledAt <= new Date();
+    const canReschedule = status === "accepted" && application.status === "accepted" && passedInterview;
+    if (!["reviewing", "accepted", "rejected"].includes(status) || (!["submitted", "reviewing"].includes(application.status) && !canReschedule)) throw fail(409, "APPLICATION_STATUS_CONFLICT", "This application can no longer be updated.");
     recipientId = application.applicantId;
   }
   if (status === "accepted" && !input.interview) throw fail(400, "INTERVIEW_REQUIRED", "Schedule an interview when accepting this application.");
   const updated = await prisma.$transaction(async (tx) => {
     const result = await tx.jobApplication.update({ where: { id: applicationId }, data: { status }, select: { id: true, status: true, updatedAt: true } });
     if (status === "accepted" && input.interview) {
-      const interview = await tx.interview.create({ data: { applicationId, scheduledById: user.id, scheduledAt: new Date(input.interview.scheduledAt), durationMinutes: input.interview.durationMinutes, mode: input.interview.mode, notes: input.interview.notes || null } });
-      await tx.notification.create({ data: { recipientId, actorId: user.id, type: "interview_scheduled", message: `scheduled an interview for ${application.job.title}`, resourceId: interview.id } });
+      const interview = application.interview
+        ? await tx.interview.update({ where: { id: application.interview.id }, data: { scheduledById: user.id, scheduledAt: new Date(input.interview.scheduledAt), durationMinutes: input.interview.durationMinutes, mode: input.interview.mode, notes: input.interview.notes || null, status: "scheduled" } })
+        : await tx.interview.create({ data: { applicationId, scheduledById: user.id, scheduledAt: new Date(input.interview.scheduledAt), durationMinutes: input.interview.durationMinutes, mode: input.interview.mode, notes: input.interview.notes || null } });
+      await tx.notification.create({ data: { recipientId, actorId: user.id, type: application.interview ? "interview_updated" : "interview_scheduled", message: `${application.interview ? "rescheduled" : "scheduled"} an interview for ${application.job.title}`, resourceId: interview.id } });
     } else {
       await tx.notification.create({ data: { recipientId, actorId: user.id, type: "job_application_update", message: `updated an application for ${application.job.title}: ${status}`, resourceId: listingId } });
     }

@@ -5,7 +5,7 @@ export interface MarketplacePerson {
 export type ApplicationStatus = "submitted" | "reviewing" | "accepted" | "rejected" | "withdrawn";
 export type ProposalStatus = "submitted" | "shortlisted" | "accepted" | "rejected" | "withdrawn";
 export type ListingStatus = "open" | "closed" | "in_progress" | "completed" | "cancelled";
-export interface InterviewSummary { id: string; scheduledAt: string; durationMinutes: number; mode: "audio" | "video"; status: "scheduled" | "cancelled" | "completed"; notes: string | null; }
+export interface InterviewSummary { id: string; scheduledAt: string; durationMinutes: number; mode: "audio" | "video"; status: "scheduled" | "cancelled" | "completed" | "passed"; notes: string | null; }
 
 export interface JobSummary {
   id: string; title: string; description: string; category: string; employmentType: string;

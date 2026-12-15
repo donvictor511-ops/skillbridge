@@ -68,6 +68,7 @@ export async function createCall(userId: string, input: { kind: CallKind; mode: 
   let participantIds: string[] = [userId];
   let where: { conversationId?: string; communityId?: string; interviewId?: string } = {};
   let communityName: string | null = null;
+  const now = new Date();
   if (input.kind === "direct" && input.conversationId) {
     const conversation = await prisma.conversation.findUnique({ where: { id: input.conversationId }, select: { userLowId: true, userHighId: true } });
     if (!conversation || ![conversation.userLowId, conversation.userHighId].includes(userId)) throw fail(404, "CONVERSATION_NOT_FOUND", "Conversation not found.");
@@ -84,14 +85,13 @@ export async function createCall(userId: string, input: { kind: CallKind; mode: 
     where = { communityId: input.communityId };
   } else if (input.kind === "interview" && input.interviewId) {
     const interview = await prisma.interview.findUnique({ where: { id: input.interviewId }, include: { application: { select: { applicantId: true, job: { select: { ownerId: true } } } } } });
-    if (!interview || interview.status !== "scheduled" || ![interview.application.applicantId, interview.application.job.ownerId].includes(userId)) throw fail(404, "INTERVIEW_NOT_AVAILABLE", "This interview is not available to your account.");
+    if (!interview || interview.status !== "scheduled" || interview.scheduledAt <= now || ![interview.application.applicantId, interview.application.job.ownerId].includes(userId)) throw fail(404, "INTERVIEW_NOT_AVAILABLE", "This interview is not available to your account.");
     participantIds = [interview.application.applicantId, interview.application.job.ownerId];
     where = { interviewId: interview.id };
   } else {
     throw fail(400, "CALL_TARGET_REQUIRED", "Choose a conversation, community, or interview.");
   }
 
-  const now = new Date();
   const directActive = input.kind === "direct" && where.conversationId
     ? await prisma.callSession.findFirst({ where: { conversationId: where.conversationId, status: "active", createdAt: { gte: new Date(now.getTime() - 10 * 60_000) } }, select: { id: true } })
     : null;
@@ -158,11 +158,17 @@ export async function leaveCall(callId: string, userId: string, decline = false)
   const call = await loadCall(callId);
   const participant = await requireCallParticipant(callId, userId);
   if (call.status !== "active") return;
+  const interviewWasAttended = call.kind === "interview"
+    && call.participants.length === 2
+    && call.participants.every((item) => item.status === "joined");
   await prisma.callParticipant.update({ where: { callId_userId: { callId, userId } }, data: { status: decline && participant.status === "invited" ? "declined" : "left", leftAt: new Date() } });
   const endsRoom = call.kind !== "community" || call.createdById === userId;
   const remaining = await prisma.callParticipant.count({ where: { callId, status: "joined", userId: { not: userId } } });
   if (endsRoom || remaining === 0) {
     await prisma.callSession.update({ where: { id: callId }, data: { status: "ended", endedAt: new Date() } });
+    if (interviewWasAttended && call.interview) {
+      await prisma.interview.update({ where: { id: call.interview.id }, data: { status: "completed" } });
+    }
     broadcast(callId, call.participants.filter((item) => item.userId !== userId).map((item) => item.userId), "call.ended", { userId });
   } else {
     broadcast(callId, call.participants.filter((item) => item.status === "joined" && item.userId !== userId).map((item) => item.userId), "call.peer_joined", { userId, left: true });
